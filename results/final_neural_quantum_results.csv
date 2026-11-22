@@ -1,0 +1,4 @@
+Model,Evaluation Set,Samples,Accuracy,Balanced Accuracy,ROC-AUC,PR-AUC
+Classical Neural Network,Validation,500,0.422,0.4921,0.5261,0.2488
+Quantum Neural Network,Validation,500,0.768,0.5043,0.4992,0.2375
+Quantum NN - Mini Batch,Validation,500,0.764,0.5046,0.5195,0.2491
