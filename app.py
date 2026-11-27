@@ -1,4 +1,5 @@
 # Quantum Disease Variant Detector - Streamlit Web Application
+import hashlib
 import time
 import os
 import sys
@@ -17,6 +18,12 @@ import plotly.express as px
 from PIL import Image
 
 # Core imports
+from core.report_storage import (
+    init_report_storage,
+    save_uploaded_report,
+    get_db_connection,
+    get_user_reports
+)
 from core.auth import init_user_db, register_user, authenticate_user
 from core.genomic_features import GenomicFeaturePipeline
 from core.quantum_engine import QuantumEngine
@@ -53,88 +60,95 @@ st.set_page_config(
 
 # Custom Styling
 st.markdown("""
+
 <style>
-    .main-title {
-        font-size: 2.3rem;
-        font-weight: 800;
-        background: linear-gradient(90deg, #00d2ff 0%, #7928ca 50%, #ff0080 100%);
-        -webkit-background-clip: text;
-        -webkit-text-fill-color: transparent;
-        margin-bottom: 0.2rem;
-    }
-    .sub-title {
-        color: #94a3b8;
-        font-size: 1.05rem;
-        margin-bottom: 1.2rem;
-    }
-    .hero-title {
-        font-size: 3rem;
-        font-weight: 900;
-        background: linear-gradient(135deg, #38bdf8 0%, #818cf8 50%, #c084fc 100%);
-        -webkit-background-clip: text;
-        -webkit-text-fill-color: transparent;
-        line-height: 1.2;
-        margin-bottom: 0.8rem;
-    }
-    .hero-desc {
-        color: #94a3b8;
-        font-size: 1.15rem;
-        line-height: 1.6;
-        margin-bottom: 2rem;
-    }
-    .feature-card {
-        background-color: #1e293b;
-        border-radius: 12px;
-        padding: 24px;
-        border: 1px solid #334155;
-        height: 100%;
-        transition: transform 0.2s ease, border-color 0.2s ease;
-    }
-    .feature-card:hover {
-        border-color: #38bdf8;
-    }
-    .auth-card {
-        background-color: #1e293b;
-        border-radius: 16px;
-        padding: 36px;
-        border: 1px solid #334155;
-        box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5);
-        margin: 0 auto;
-    }
-    .metric-card {
-        background-color: #1e293b;
-        border-radius: 10px;
-        padding: 16px;
-        border: 1px solid #334155;
-        text-align: center;
-    }
-    .metric-val {
-        font-size: 1.8rem;
-        font-weight: 700;
-        color: #38bdf8;
-    }
-    .ncbi-badge {
-        background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
-        color: white;
-        padding: 4px 10px;
-        border-radius: 6px;
-        font-size: 0.8rem;
-        font-weight: 600;
-        display: inline-block;
-        margin-bottom: 8px;
-    }
-    .user-pill {
-        background-color: #0f172a;
-        border: 1px solid #334155;
-        border-radius: 20px;
-        padding: 6px 14px;
-        display: inline-flex;
-        align-items: center;
-        gap: 8px;
-        font-size: 0.88rem;
-        color: #e2e8f0;
-    }
+:root {
+    --app-bg: var(--background-color, #ffffff);
+    --card-bg: var(--secondary-background-color, #f1f5f9);
+    --app-text: var(--text-color, #1e293b);
+    --muted-text: var(--text-color, #64748b);
+    --app-border: rgba(128, 128, 128, 0.28);
+    --accent: var(--primary-color, #2563eb);
+}
+
+.main-title {
+    font-size: 2.3rem;
+    font-weight: 800;
+    background: linear-gradient(90deg, #0284c7, #7c3aed, #db2777);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+}
+.sub-title, .hero-desc {
+    color: var(--app-text);
+    opacity: .78;
+    line-height: 1.6;
+}
+.hero-title {
+    font-size: 3rem;
+    font-weight: 900;
+    line-height: 1.2;
+    background: linear-gradient(135deg, #0284c7, #7c3aed);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+}
+.feature-card, .auth-card, .metric-card, .hilbert-card, .themed-card {
+    background: var(--card-bg) !important;
+    color: var(--app-text) !important;
+    border: 1px solid var(--app-border) !important;
+    border-radius: 14px;
+    padding: 22px;
+    height: 100%;
+}
+.feature-card:hover { border-color: var(--accent) !important; }
+.feature-title {
+    color: var(--app-text) !important;
+    font-size: 1.2rem;
+    font-weight: 700;
+    margin-bottom: 8px;
+}
+.feature-card p, .auth-card p {
+    color: var(--app-text) !important;
+    opacity: .78;
+    line-height: 1.6;
+}
+.metric-card { text-align: center; }
+.metric-val {
+    font-size: 1.8rem;
+    font-weight: 700;
+    color: var(--accent);
+}
+.ncbi-badge {
+    background: var(--accent);
+    color: white;
+    padding: 4px 10px;
+    border-radius: 6px;
+    font-weight: 600;
+}
+.user-pill {
+    background: var(--card-bg);
+    color: var(--app-text);
+    border: 1px solid var(--app-border);
+    border-radius: 20px;
+    padding: 6px 14px;
+}
+.hilbert-card {
+    min-height: 270px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+    background:
+      radial-gradient(circle at center, rgba(56,189,248,.12), transparent 68%),
+      var(--card-bg) !important;
+}
+.hilbert-card h3, .hilbert-card p {
+    color: var(--app-text) !important;
+}
+.themed-card p, .themed-card div { color: var(--app-text); }
+hr { border-color: var(--app-border) !important; }
 </style>
+
 """, unsafe_allow_html=True)
 
 # ----------------- Path Resolvers for Real NCBI Dataset ----------------- #
@@ -144,7 +158,9 @@ NCBI_TEST_CSV = os.path.join(DESKTOP_DIR, "data", "processed", "ClinVar_Testing_
 RESULTS_DIR = os.path.join(DESKTOP_DIR, "results")
 
 # Initialize database
+# Initialize databases
 init_user_db()
+init_report_storage()
 
 # ----------------- Session State Initialization ----------------- #
 if 'authenticated' not in st.session_state:
@@ -266,7 +282,7 @@ def render_landing_page():
             unsafe_allow_html=True
         )
 
-        col_cta1, col_cta2, col_cta3 = st.columns([3, 3, 4])
+        col_cta1, col_cta2 = st.columns(2)
         with col_cta1:
             if st.button("🚀 Sign In to Launch", key="hero_signin", type="primary", use_container_width=True):
                 st.session_state['view'] = 'login'
@@ -275,23 +291,13 @@ def render_landing_page():
             if st.button("📝 Create Account", key="hero_signup", use_container_width=True):
                 st.session_state['view'] = 'signup'
                 st.rerun()
-        with col_cta3:
-            if st.button("⚡ 1-Click Guest Access", key="hero_guest", use_container_width=True):
-                st.session_state['authenticated'] = True
-                st.session_state['user'] = {
-                    'username': 'researcher',
-                    'full_name': 'Dr. Quantum Researcher (Guest)',
-                    'email': 'researcher@genomics.edu'
-                }
-                st.session_state['view'] = 'app'
-                st.rerun()
 
     with col_hero2:
         st.markdown("""
-        <div style="background: radial-gradient(circle, rgba(56,189,248,0.15) 0%, rgba(15,23,42,0.8) 70%); border:1px solid #334155; border-radius:16px; padding:30px; text-align:center;">
+        <div class="hilbert-card">
             <div style="font-size:4rem; margin-bottom:10px;">⚛️🧬</div>
-            <div style="font-size:1.25rem; font-weight:700; color:#e2e8f0;">Hilbert Space Feature Mapping</div>
-            <p style="color:#94a3b8; font-size:0.9rem; margin-top:8px;">
+            <div style="font-size:1.25rem; font-weight:700; color:var(--text-color, #1e293b);">Hilbert Space Feature Mapping</div>
+            <p style="color:var(--text-color, #64748b); opacity:.8; font-size:0.9rem; margin-top:8px;">
                 Encoding non-linear gene epistasis into multi-qubit superposition & entanglement for superior classification.
             </p>
         </div>
@@ -306,8 +312,8 @@ def render_landing_page():
         st.markdown("""
         <div class="feature-card">
             <div style="font-size:2rem;margin-bottom:10px;">⚛️</div>
-            <div style="font-size:1.2rem;font-weight:700;color:#38bdf8;margin-bottom:8px;">Quantum Classifiers</div>
-            <p style="color:#94a3b8;font-size:0.92rem;line-height:1.5;">
+            <div class="feature-title">Quantum Classifiers</div>
+            <p style="color:var(--text-color, #64748b);font-size:0.92rem;line-height:1.5;">
                 Parameterized Variational Quantum Classifiers (VQC) and Quantum Support Vector Machines (QSVM) using Havlíček ZZ Entangling maps.
             </p>
         </div>
@@ -316,8 +322,8 @@ def render_landing_page():
         st.markdown("""
         <div class="feature-card">
             <div style="font-size:2rem;margin-bottom:10px;">🧬</div>
-            <div style="font-size:1.2rem;font-weight:700;color:#818cf8;margin-bottom:8px;">NCBI ClinVar Database</div>
-            <p style="color:#94a3b8;font-size:0.92rem;line-height:1.5;">
+            <div class="feature-title">NCBI ClinVar Database</div>
+            <p style="color:var(--text-color, #64748b);font-size:0.92rem;line-height:1.5;">
                 Direct integration of 78,006 preprocessed human variants across 56 annotations: CADD, SIFT, PolyPhen-2, LoFtool, and BLOSUM62.
             </p>
         </div>
@@ -326,8 +332,8 @@ def render_landing_page():
         st.markdown("""
         <div class="feature-card">
             <div style="font-size:2rem;margin-bottom:10px;">📊</div>
-            <div style="font-size:1.2rem;font-weight:700;color:#c084fc;margin-bottom:8px;">Empirical Benchmarks</div>
-            <p style="color:#94a3b8;font-size:0.92rem;line-height:1.5;">
+            <div class="feature-title">Empirical Performance Benchmarks</div>
+            <p style="color:var(--text-color, #64748b);font-size:0.92rem;line-height:1.5;">
                 Side-by-side performance evaluation against Random Forest (100 PCA), Gradient Boosting, Classical NNs, and Quantum NNs.
             </p>
         </div>
@@ -335,7 +341,6 @@ def render_landing_page():
 
     # Footer
     st.markdown("<hr style='border-color:#334155;margin:60px 0 20px 0;'>", unsafe_allow_html=True)
-    st.markdown('<div style="text-align:center;color:#64748b;font-size:0.85rem">Quantum Disease Variant Detector • Built for Genomic Machine Learning Research • Educational Platform</div>', unsafe_allow_html=True)
 
 
 # ========================================================================= #
@@ -346,7 +351,7 @@ def render_login_page():
     with col_center:
         st.markdown('<div class="auth-card">', unsafe_allow_html=True)
         st.markdown("<h2 style='text-align:center;color:#38bdf8;margin-bottom:4px;'>🔑 Welcome Back</h2>", unsafe_allow_html=True)
-        st.markdown("<p style='text-align:center;color:#94a3b8;font-size:0.95rem;margin-bottom:24px;'>Sign in to access the Quantum Variant Detector</p>", unsafe_allow_html=True)
+        st.markdown("<p style='text-align:center;color:var(--text-color, #64748b);font-size:0.95rem;margin-bottom:24px;'>Sign in to access the Quantum Variant Detector</p>", unsafe_allow_html=True)
 
         login_id = st.text_input("Username or Email Address", key="login_id")
         password = st.text_input("Password", type="password", key="login_pw")
@@ -396,11 +401,11 @@ def render_signup_page():
     with col_center:
         st.markdown('<div class="auth-card">', unsafe_allow_html=True)
         st.markdown("<h2 style='text-align:center;color:#818cf8;margin-bottom:4px;'>📝 Create New Account</h2>", unsafe_allow_html=True)
-        st.markdown("<p style='text-align:center;color:#94a3b8;font-size:0.95rem;margin-bottom:24px;'>Join the Quantum Genomics Research Platform</p>", unsafe_allow_html=True)
+        st.markdown("<p style='text-align:center;color:var(--text-color, #64748b);font-size:0.95rem;margin-bottom:24px;'>Join the Quantum Genomics Research Platform</p>", unsafe_allow_html=True)
 
         email = st.text_input("Email Address", placeholder="e.g. saisukruthatelapalli@gmail.com", key="reg_email")
         username = st.text_input("Choose Username", placeholder="e.g. sukrutha", key="reg_user")
-        password = st.text_input("Create Password (min 6 characters)", type="password", key="reg_pw1")
+        password = st.text_input("Create Password (min 8 characters)", type="password", key="reg_pw1")
         confirm_pw = st.text_input("Confirm Password", type="password", key="reg_pw2")
 
         with st.expander("Additional Profile Information (Optional)", expanded=False):
@@ -413,8 +418,8 @@ def render_signup_page():
                 st.error("Please enter a valid email address.")
             elif not username or len(username.strip()) < 3:
                 st.error("Username must be at least 3 characters long.")
-            elif not password or len(password) < 6:
-                st.error("Password must be at least 6 characters long.")
+            elif not password or len(password) < 8:
+                st.error("Password must be at least 8 characters long.")
             elif password != confirm_pw:
                 st.error("Passwords do not match. Please re-enter.")
             else:
@@ -456,286 +461,43 @@ def render_signup_page():
 # ========================================================================= #
 #                      FULL APPLICATION DASHBOARD                           #
 # ========================================================================= #
-def render_detector_application():
-    # Top User Header Bar
-    u = st.session_state.get('user', {})
-    u_name = u.get('full_name', 'Researcher')
-    u_user = u.get('username', 'user')
+def render_public_research_page():
+    """Public research and educational workspace; no authentication required."""
+    st.markdown('<div class="main-title">Quantum Disease Variant Detector</div>', unsafe_allow_html=True)
+    st.markdown('<div class="sub-title">Public Research Workspace • Hybrid Quantum-Classical Genomic Variant Exploration</div>', unsafe_allow_html=True)
+    st.caption("Explore the research demonstrations below. Patient report uploads and personal history are available only after signing in.")
 
-    col_t1, col_t2 = st.columns([8, 2])
-    with col_t1:
-        st.markdown('<div class="main-title">⚛️ Quantum Disease Variant Detector</div>', unsafe_allow_html=True)
-        st.markdown('<div class="sub-title">Hybrid Quantum-Classical Machine Learning Platform for NCBI ClinVar Genomic Pathogenicity Classification</div>', unsafe_allow_html=True)
-    with col_t2:
-        st.markdown(f'<div class="user-pill">👤 <b>{u_name}</b> (@{u_user})</div>', unsafe_allow_html=True)
-        if st.button("🚪 Logout", key="btn_logout", use_container_width=True):
-            st.session_state['authenticated'] = False
-            st.session_state['user'] = None
-            st.session_state['view'] = 'landing'
-            st.rerun()
-
-    # Load system data
     system = load_system(n_qubits=4)
     ncbi_df = load_ncbi_clinvar_sample(max_rows=10000)
     results_meta = load_ncbi_results_metadata()
 
-    # Sidebar
     with st.sidebar:
         st.header("🧬 Dataset & Model Config")
         data_source_mode = st.radio(
             "Active Genomic Dataset:",
-            ["NCBI ClinVar (78,006 Preprocessed Variants)", "ACMG Curated Clinical Benchmarks"]
+            ["NCBI ClinVar (78,006 Preprocessed Variants)", "ACMG Curated Clinical Benchmarks"],
+            key="public_data_source_mode"
         )
-
         st.markdown("---")
         st.header("⚙️ Quantum Architecture")
-        n_qubits = st.slider("Quantum Register Wires (Qubits)", min_value=2, max_value=6, value=4, step=1)
+        n_qubits = st.slider("Quantum Register Wires (Qubits)", min_value=2, max_value=6, value=4, step=1, key="public_n_qubits")
         st.markdown("**Quantum Map:** Havlíček ZZ Entangling Map")
         st.markdown("**Quantum Backend:** PennyLane default.qubit")
-
         st.markdown("---")
-        st.markdown("### 📊 Dataset Status")
         if ncbi_df is not None:
             st.success(f"NCBI ClinVar: {len(ncbi_df):,} variants loaded in memory.")
-            st.caption(f"Full Dataset: 78,006 Training / 13,038 Test variants (56 features)")
-
-        st.markdown("---")
-        st.markdown(f"**Current Session:** `{u_name}`")
-        if st.button("🚪 Logout & Return to Landing", key="side_logout", use_container_width=True):
-            st.session_state['authenticated'] = False
-            st.session_state['user'] = None
-            st.session_state['view'] = 'landing'
-            st.rerun()
+            st.caption("Full Dataset: 78,006 Training / 13,038 Test variants (56 features)")
 
     tabs = st.tabs([
-        "📄 Upload Patient Report & Rx Advisor",
-        "🔬 Single Variant Pathogenicity Detector",
-        "📊 Quantum vs Classical Benchmark",
-        "⚛️ Quantum Circuit & Hilbert Space",
-        "📁 NCBI ClinVar Dataset Explorer",
-        "📚 Theory & Educational Hub"
+        "Single Variant Pathogenicity Detector",
+        "Quantum vs Classical Benchmark",
+        "Quantum Circuit & Hilbert Space",
+        "NCBI ClinVar Dataset Explorer",
+        "Theory & Educational Hub"
     ])
 
-    # ----------------- TAB 1: Patient Report Upload & Rx Advisor ----------------- #
-    with tabs[0]:
-        st.subheader("📄 Clinical Genetic Report Analyzer, Disease Profiler & Rx Advisor")
-        st.write(
-            "Upload patient molecular pathology reports (PDF, TXT, CSV, JSON) to analyze genetic variants with "
-            "hybrid Quantum-Classical ML, determine disease association & harmfulness percentage, and generate targeted precision medicine and clinical precautions."
-        )
-
-        col_up1, col_up2 = st.columns([6, 4])
-        with col_up1:
-            uploaded_report_file = st.file_uploader(
-                "📂 Upload Patient Genetic / Clinical Report File:",
-                type=["pdf", "txt", "csv", "json"],
-                help="Upload a molecular genetic test report. Supports PDF pathology reports, text summaries, CSV tables, or JSON records."
-            )
-
-        with col_up2:
-            st.markdown("<b>Or Select a Pre-Loaded Verified Clinical Case Report:</b>", unsafe_allow_html=True)
-            preset_report_choice = st.selectbox(
-                "Select Verified Patient Case:",
-                ["-- Choose Sample Patient Report --"] + list(SAMPLE_CLINICAL_REPORTS.keys()),
-                label_visibility="collapsed"
-            )
-
-        # Determine report text to analyze
-        report_text = ""
-        current_source_label = ""
-        if uploaded_report_file is not None:
-            report_text = extract_text_from_upload(uploaded_report_file)
-            current_source_label = f"Uploaded File: {uploaded_report_file.name}"
-        elif preset_report_choice != "-- Choose Sample Patient Report --":
-            sample_data = SAMPLE_CLINICAL_REPORTS[preset_report_choice]
-            report_text = sample_data['raw_text']
-            current_source_label = f"Pre-Loaded Case: {preset_report_choice}"
-
-        with st.expander("📝 Review / Edit Raw Clinical Report Text", expanded=(bool(report_text))):
-            edited_report_text = st.text_area(
-                "Clinical Report Text Content:",
-                value=report_text,
-                height=180,
-                placeholder="Paste or review clinical genetics report text here..."
-            )
-
-        col_action1, col_action2 = st.columns([3, 7])
-        with col_action1:
-            analyze_report_btn = st.button("🚀 Analyze Report & Prescribe Therapies", type="primary", use_container_width=True)
-
-        if analyze_report_btn or report_text:
-            active_text = edited_report_text if edited_report_text else report_text
-            if not active_text.strip():
-                st.warning("Please upload a report file, choose a sample case, or paste report text to analyze.")
-            else:
-                with st.spinner("Executing Hybrid Quantum-Classical Genomic Profiling & Clinical Evaluation..."):
-                    parsed_report = parse_clinical_report_text(active_text)
-                    eval_summary = evaluate_clinical_report(parsed_report, system)
-
-                rd = eval_summary['report_data']
-                kn = eval_summary['knowledge']
-                harm_pct = eval_summary['harmfulness_pct']
-                tier = eval_summary['severity_tier']
-                color = eval_summary['severity_color']
-
-                st.markdown("<hr style='border-color:#334155;margin:25px 0 20px 0;'>", unsafe_allow_html=True)
-
-                # Patient & Variant Header Card
-                c_p1, c_p2, c_p3, c_p4 = st.columns(4)
-                with c_p1:
-                    st.markdown(f"""
-                    <div class="metric-card">
-                        <div style="font-size:0.8rem;color:#94a3b8;font-weight:600;">PATIENT NAME</div>
-                        <div style="font-size:1.15rem;font-weight:700;color:#e2e8f0;margin-top:4px;">👤 {rd['patient_name']}</div>
-                        <div style="font-size:0.8rem;color:#64748b;">Age: {rd['age'] or 'N/A'} | {rd['gender']}</div>
-                    </div>
-                    """, unsafe_allow_html=True)
-                with c_p2:
-                    st.markdown(f"""
-                    <div class="metric-card">
-                        <div style="font-size:0.8rem;color:#94a3b8;font-weight:600;">SPECIMEN / CASE ID</div>
-                        <div style="font-size:1.15rem;font-weight:700;color:#38bdf8;margin-top:4px;">🆔 {rd['sample_id']}</div>
-                        <div style="font-size:0.8rem;color:#64748b;">Chr {rd['chrom'] or '17'}:{rd['pos'] or '43045712'}</div>
-                    </div>
-                    """, unsafe_allow_html=True)
-                with c_p3:
-                    st.markdown(f"""
-                    <div class="metric-card">
-                        <div style="font-size:0.8rem;color:#94a3b8;font-weight:600;">DETECTED GENE</div>
-                        <div style="font-size:1.15rem;font-weight:700;color:#818cf8;margin-top:4px;">🧬 {rd['detected_gene']}</div>
-                        <div style="font-size:0.8rem;color:#64748b;">{kn.get('inheritance', 'Autosomal')}</div>
-                    </div>
-                    """, unsafe_allow_html=True)
-                with c_p4:
-                    st.markdown(f"""
-                    <div class="metric-card">
-                        <div style="font-size:0.8rem;color:#94a3b8;font-weight:600;">GENETIC VARIANT</div>
-                        <div style="font-size:1.15rem;font-weight:700;color:#c084fc;margin-top:4px;">🔬 {rd['variant_id'].split(':')[-1]}</div>
-                        <div style="font-size:0.8rem;color:#64748b;">CADD: {rd['cadd_phred']:.1f}</div>
-                    </div>
-                    """, unsafe_allow_html=True)
-
-                st.markdown("<div style='height:15px'></div>", unsafe_allow_html=True)
-
-                # Harmfulness & Verdict Banner
-                st.markdown(f"""
-                <div style="background: rgba({int(color[1:3],16)}, {int(color[3:5],16)}, {int(color[5:7],16)}, 0.12);
-                            border: 2px solid {color}; border-radius: 12px; padding: 20px 24px; margin-bottom: 25px;">
-                    <div style="display:flex; justify-content:space-between; align-items:center;">
-                        <div>
-                            <div style="font-size:0.85rem; letter-spacing:1px; text-transform:uppercase; font-weight:700; color:{color};">
-                                ⚛️ Quantum-Classical Consensus Pathogenicity Verdict
-                            </div>
-                            <div style="font-size:1.6rem; font-weight:800; color:{color}; margin-top:4px;">
-                                {tier}
-                            </div>
-                            <div style="font-size:1rem; color:#cbd5e1; margin-top:4px;">
-                                {eval_summary['clinical_verdict']}
-                            </div>
-                        </div>
-                        <div style="text-align:right;">
-                            <div style="font-size:2.8rem; font-weight:900; color:{color}; line-height:1;">
-                                {harm_pct:.1f}%
-                            </div>
-                            <div style="font-size:0.85rem; font-weight:600; color:#94a3b8; text-transform:uppercase;">
-                                Harmfulness Risk
-                            </div>
-                        </div>
-                    </div>
-                </div>
-                """, unsafe_allow_html=True)
-
-                # Model Score Breakdown
-                st.markdown("#### 🔬 Hybrid Quantum & In-Silico Confidence Breakdown")
-                c_sc1, c_sc2, c_sc3, c_sc4 = st.columns(4)
-                with c_sc1:
-                    st.metric("Quantum QSVM Kernel", f"{eval_summary['qsvm_score']*100:.1f}%", help="Havlíček ZZ Feature Map Hilbert Space Kernel Fidelity")
-                with c_sc2:
-                    st.metric("Quantum VQC Ansatz", f"{eval_summary['vqc_score']*100:.1f}%", help="Variational Quantum Circuit Parameter-Shift Classifier")
-                with c_sc3:
-                    st.metric("Random Forest Ensemble", f"{eval_summary['rf_score']*100:.1f}%", help="Classical 100-Tree Genomic Baseline")
-                with c_sc4:
-                    st.metric("In-Silico CADD Phred", f"{rd['cadd_phred']:.1f}", help="Combined Annotation Dependent Depletion (>20 is top 1% deleterious)")
-
-                st.markdown("<hr style='border-color:#334155;margin:25px 0 20px 0;'>", unsafe_allow_html=True)
-
-                # Disease & Pharmacogenomics Columns
-                col_dis, col_rx = st.columns([1, 1])
-
-                with col_dis:
-                    st.markdown("### 🏥 Associated Disease & Clinical Genetics")
-                    st.markdown(f"""
-                    <div style="background:#1e293b; border:1px solid #334155; border-radius:12px; padding:20px; height:100%;">
-                        <div style="font-size:1.3rem; font-weight:800; color:#38bdf8; margin-bottom:8px;">
-                            {kn['disease_name']}
-                        </div>
-                        <div style="font-size:0.92rem; color:#94a3b8; margin-bottom:12px;">
-                            <b>Gene:</b> {kn['gene_full_name']}<br>
-                            <b>Inheritance:</b> <span style="color:#e2e8f0;">{kn['inheritance']}</span><br>
-                            <b>Penetrance:</b> <span style="color:#e2e8f0;">{kn['penetrance']}</span><br>
-                            <b>Target Organ Systems:</b> <span style="color:#e2e8f0;">{', '.join(kn['organ_systems'])}</span>
-                        </div>
-                        <div style="font-size:0.9rem; line-height:1.6; color:#cbd5e1; border-top:1px solid #334155; padding-top:12px;">
-                            <b>Molecular Pathophysiology:</b><br>
-                            {kn['pathophysiology']}
-                        </div>
-                    </div>
-                    """, unsafe_allow_html=True)
-
-                with col_rx:
-                    st.markdown("### 💊 Prescribed Targeted Medicines")
-                    for med in kn.get('prescribed_medicines', []):
-                        st.markdown(f"""
-                        <div style="background:#1e293b; border-radius:8px; padding:16px; margin-bottom:12px; border:1px solid #334155; border-left:4px solid #38bdf8;">
-                            <div style="font-size:1.15rem; font-weight:700; color:#38bdf8;">
-                                💊 {med['name']} <span style="font-size:0.8rem; color:#94a3b8; font-weight:500;">({med['class']})</span>
-                            </div>
-                            <div style="font-size:0.92rem; color:#e2e8f0; margin:6px 0;">
-                                <b>Prescription Regimen:</b> <span style="color:#34d399;">{med['dosage']}</span>
-                            </div>
-                            <div style="font-size:0.85rem; color:#cbd5e1;">
-                                <b>Clinical Indication:</b> {med['indication']}
-                            </div>
-                            <div style="font-size:0.82rem; color:#94a3b8; margin-top:4px;">
-                                <b>Mechanism of Action:</b> {med['mechanism']}
-                            </div>
-                        </div>
-                        """, unsafe_allow_html=True)
-
-                # Precautions & Clinical Action Plan
-                st.markdown("<div style='height:20px'></div>", unsafe_allow_html=True)
-                st.markdown("### 🛡️ Clinical Precautions, Diagnostic Surveillance & Lifestyle Protocol")
-                for p_idx, prec in enumerate(kn.get('precautions', []), 1):
-                    st.markdown(f"""
-                    <div style="background:#1e293b; border-radius:8px; padding:12px 18px; margin-bottom:10px; border:1px solid #334155; display:flex; gap:12px; align-items:flex-start;">
-                        <div style="font-size:1.1rem; color:#f59e0b; font-weight:800;">#{p_idx}</div>
-                        <div style="color:#e2e8f0; font-size:0.93rem; line-height:1.5;">{prec}</div>
-                    </div>
-                    """, unsafe_allow_html=True)
-
-                # Printable Report Download
-                st.markdown("<hr style='border-color:#334155;margin:30px 0 20px 0;'>", unsafe_allow_html=True)
-                st.markdown("### 🖨️ Official Clinical Genetic Pathology Report")
-                report_html = generate_printable_html_report(eval_summary)
-
-                col_down1, col_down2 = st.columns([4, 6])
-                with col_down1:
-                    st.download_button(
-                        label="📥 Download Official Pathology Report (HTML / Printable)",
-                        data=report_html,
-                        file_name=f"Clinical_Genomics_Report_{rd['sample_id']}_{rd['patient_name'].replace(' ', '_')}.html",
-                        mime="text/html",
-                        type="primary",
-                        use_container_width=True
-                    )
-                with col_down2:
-                    st.caption("💡 The downloaded HTML report can be opened in any browser and saved as PDF via browser print (Ctrl+P / Command+P).")
-
-                with st.expander("👁️ Preview Official Printable Report", expanded=False):
-                    st.components.v1.html(report_html, height=650, scrolling=True)
-
     # ----------------- TAB 2: Single Variant Detector ----------------- #
-    with tabs[1]:
+    with tabs[0]:
         st.subheader("🔬 Single Variant Pathogenicity Detector")
         
         if data_source_mode == "NCBI ClinVar (78,006 Preprocessed Variants)" and ncbi_df is not None:
@@ -860,18 +622,18 @@ def render_detector_application():
 
                 sc1, sc2, sc3, sc4, sc5 = st.columns(5)
                 with sc1:
-                    st.markdown(f'<div class="metric-card"><div style="color:#94a3b8;font-size:0.85rem">Quantum VQC</div><div class="metric-val">{vqc_p*100:.1f}%</div><div style="font-size:0.8rem">{"🚨 Disease" if vqc_p>=0.5 else "✅ Benign"}</div></div>', unsafe_allow_html=True)
+                    st.markdown(f'<div class="metric-card"><div style="color:var(--text-color, #64748b);font-size:0.85rem">Quantum VQC</div><div class="metric-val">{vqc_p*100:.1f}%</div><div style="font-size:0.8rem">{"🚨 Disease" if vqc_p>=0.5 else "✅ Benign"}</div></div>', unsafe_allow_html=True)
                 with sc2:
-                    st.markdown(f'<div class="metric-card"><div style="color:#94a3b8;font-size:0.85rem">Quantum QSVM</div><div class="metric-val" style="color:#a855f7">{qsvm_p*100:.1f}%</div><div style="font-size:0.8rem">{"🚨 Disease" if qsvm_p>=0.5 else "✅ Benign"}</div></div>', unsafe_allow_html=True)
+                    st.markdown(f'<div class="metric-card"><div style="color:var(--text-color, #64748b);font-size:0.85rem">Quantum QSVM</div><div class="metric-val" style="color:#a855f7">{qsvm_p*100:.1f}%</div><div style="font-size:0.8rem">{"🚨 Disease" if qsvm_p>=0.5 else "✅ Benign"}</div></div>', unsafe_allow_html=True)
                 with sc3:
                     svm_p = c_probas['Support Vector Machine (RBF)'][0, 1]
-                    st.markdown(f'<div class="metric-card"><div style="color:#94a3b8;font-size:0.85rem">Classical SVM</div><div class="metric-val" style="color:#10b981">{svm_p*100:.1f}%</div><div style="font-size:0.8rem">{"🚨 Disease" if svm_p>=0.5 else "✅ Benign"}</div></div>', unsafe_allow_html=True)
+                    st.markdown(f'<div class="metric-card"><div style="color:var(--text-color, #64748b);font-size:0.85rem">Classical SVM</div><div class="metric-val" style="color:#10b981">{svm_p*100:.1f}%</div><div style="font-size:0.8rem">{"🚨 Disease" if svm_p>=0.5 else "✅ Benign"}</div></div>', unsafe_allow_html=True)
                 with sc4:
                     rf_p = c_probas['Random Forest'][0, 1]
-                    st.markdown(f'<div class="metric-card"><div style="color:#94a3b8;font-size:0.85rem">Random Forest</div><div class="metric-val" style="color:#f59e0b">{rf_p*100:.1f}%</div><div style="font-size:0.8rem">{"🚨 Disease" if rf_p>=0.5 else "✅ Benign"}</div></div>', unsafe_allow_html=True)
+                    st.markdown(f'<div class="metric-card"><div style="color:var(--text-color, #64748b);font-size:0.85rem">Random Forest</div><div class="metric-val" style="color:#f59e0b">{rf_p*100:.1f}%</div><div style="font-size:0.8rem">{"🚨 Disease" if rf_p>=0.5 else "✅ Benign"}</div></div>', unsafe_allow_html=True)
                 with sc5:
                     lr_p = c_probas['Logistic Regression'][0, 1]
-                    st.markdown(f'<div class="metric-card"><div style="color:#94a3b8;font-size:0.85rem">Logistic Reg</div><div class="metric-val" style="color:#ec4899">{lr_p*100:.1f}%</div><div style="font-size:0.8rem">{"🚨 Disease" if lr_p>=0.5 else "✅ Benign"}</div></div>', unsafe_allow_html=True)
+                    st.markdown(f'<div class="metric-card"><div style="color:var(--text-color, #64748b);font-size:0.85rem">Logistic Reg</div><div class="metric-val" style="color:#ec4899">{lr_p*100:.1f}%</div><div style="font-size:0.8rem">{"🚨 Disease" if lr_p>=0.5 else "✅ Benign"}</div></div>', unsafe_allow_html=True)
 
                 st.write("")
                 col_v1, col_v2 = st.columns(2)
@@ -883,7 +645,7 @@ def render_detector_application():
                     st.plotly_chart(fig_state, use_container_width=True)
 
     # ----------------- TAB 3: Quantum vs Classical Benchmark ----------------- #
-    with tabs[2]:
+    with tabs[1]:
         st.subheader("📊 Quantum vs Classical Benchmark (Real NCBI ClinVar Results)")
         st.write("Empirical performance benchmarks evaluated on the official NCBI ClinVar dataset splits.")
 
@@ -945,7 +707,7 @@ def render_detector_application():
         st.plotly_chart(plot_confusion_matrix_grid(eval_results, y_test), use_container_width=True)
 
     # ----------------- TAB 4: Quantum Circuit & Hilbert Space ----------------- #
-    with tabs[3]:
+    with tabs[2]:
         st.subheader("⚛️ Quantum Circuit Architecture & Hilbert Space Inspector")
         st.write("Examine the quantum circuit topology, feature embedding gates, and the multi-qubit Bloch state vector.")
 
@@ -978,7 +740,7 @@ def render_detector_application():
         st.plotly_chart(plot_bloch_sphere_vectors(sample_state, n_qubits=n_qubits), use_container_width=True)
 
     # ----------------- TAB 5: NCBI ClinVar Dataset Explorer ----------------- #
-    with tabs[4]:
+    with tabs[3]:
         st.subheader("📁 NCBI ClinVar Dataset Explorer & Batch Testing")
         
         if ncbi_df is not None:
@@ -986,18 +748,18 @@ def render_detector_application():
 
             col_d1, col_d2 = st.columns(2)
             with col_d1:
-                fig_cadd = px.histogram(ncbi_df, x='CADD_PHRED', color='CLASS', barmode='overlay', title='CADD Phred Distribution by Clinical Assertion (0=Benign, 1=Pathogenic)', template='plotly_dark')
+                fig_cadd = px.histogram(ncbi_df, x='CADD_PHRED', color='CLASS', barmode='overlay', title='CADD Phred Distribution by Clinical Assertion (0=Benign, 1=Pathogenic)', template=("plotly_dark" if st.get_option("theme.base") == "dark" else "plotly_white"))
                 st.plotly_chart(fig_cadd, use_container_width=True)
             with col_d2:
-                fig_blo = px.histogram(ncbi_df, x='BLOSUM62', color='CLASS', barmode='overlay', title='BLOSUM62 Amino Acid Matrix Score Distribution', template='plotly_dark')
+                fig_blo = px.histogram(ncbi_df, x='BLOSUM62', color='CLASS', barmode='overlay', title='BLOSUM62 Amino Acid Matrix Score Distribution', template=("plotly_dark" if st.get_option("theme.base") == "dark" else "plotly_white"))
                 st.plotly_chart(fig_blo, use_container_width=True)
 
             col_d3, col_d4 = st.columns(2)
             with col_d3:
-                fig_lof = px.box(ncbi_df, x='CLASS', y='LoFtool', title='LoFtool Loss of Function Score Distribution', template='plotly_dark')
+                fig_lof = px.box(ncbi_df, x='CLASS', y='LoFtool', title='LoFtool Loss of Function Score Distribution', template=("plotly_dark" if st.get_option("theme.base") == "dark" else "plotly_white"))
                 st.plotly_chart(fig_lof, use_container_width=True)
             with col_d4:
-                fig_af = px.histogram(ncbi_df, x='AF_TGP', color='CLASS', log_y=True, title='1000 Genomes Allele Frequency (Log Scale)', template='plotly_dark')
+                fig_af = px.histogram(ncbi_df, x='AF_TGP', color='CLASS', log_y=True, title='1000 Genomes Allele Frequency (Log Scale)', template=("plotly_dark" if st.get_option("theme.base") == "dark" else "plotly_white"))
                 st.plotly_chart(fig_af, use_container_width=True)
 
             st.markdown("#### 📋 NCBI ClinVar Variant Records Table")
@@ -1043,7 +805,7 @@ def render_detector_application():
                     st.download_button("📥 Download Annotated Test Predictions CSV", data=csv_bytes, file_name="ncbi_clinvar_quantum_predictions.csv", mime="text/csv")
 
     # ----------------- TAB 6: Theory & Educational Hub ----------------- #
-    with tabs[5]:
+    with tabs[4]:
         st.subheader("📚 Theory, Educational Hub & Ethical Guidelines")
 
         st.markdown("""
@@ -1063,12 +825,368 @@ def render_detector_application():
         - **PhyloP (Phylogenetic $p$-values):** Measures evolutionary conservation across vertebrate genomes. Highly positive scores indicate strong negative evolutionary selection (functional constraint).
         """)
 
-    # Footer
     st.markdown("---")
-    st.markdown(
-        '<div style="text-align:center;color:#64748b;font-size:0.85rem">Quantum Disease Variant Detector • Powered by NCBI ClinVar, PennyLane, Scikit-Learn & Streamlit • Academic Research & Educational Demonstration</div>',
-        unsafe_allow_html=True
-    )
+    st.markdown('<div style="text-align:center;color:#64748b;font-size:0.85rem">Quantum Disease Variant Detector • Powered by NCBI ClinVar, PennyLane, Scikit-Learn & Streamlit • Academic Research & Educational Demonstration</div>', unsafe_allow_html=True)
+
+
+def render_detector_application():
+    # Top User Header Bar
+    u = st.session_state.get('user', {})
+    u_name = u.get('full_name', 'Researcher')
+    u_user = u.get('username', 'user')
+
+    col_t1, col_t2 = st.columns([8, 2])
+    with col_t1:
+        st.markdown('<div class="main-title">⚛️ Quantum Disease Variant Detector</div>', unsafe_allow_html=True)
+        st.markdown('<div class="sub-title">Hybrid Quantum-Classical Machine Learning Platform for NCBI ClinVar Genomic Pathogenicity Classification</div>', unsafe_allow_html=True)
+    with col_t2:
+        st.markdown(f'<div class="user-pill">👤 <b>{u_name}</b> (@{u_user})</div>', unsafe_allow_html=True)
+        if st.button("🚪 Logout", key="btn_logout", use_container_width=True):
+            st.session_state['authenticated'] = False
+            st.session_state['user'] = None
+            st.session_state['view'] = 'landing'
+            st.rerun()
+
+    # Load system data
+    system = load_system(n_qubits=4)
+    ncbi_df = load_ncbi_clinvar_sample(max_rows=10000)
+    results_meta = load_ncbi_results_metadata()
+
+    # Sidebar
+    with st.sidebar:
+        st.header("🧬 Dataset & Model Config")
+        data_source_mode = st.radio(
+            "Active Genomic Dataset:",
+            ["NCBI ClinVar (78,006 Preprocessed Variants)", "ACMG Curated Clinical Benchmarks"]
+        )
+
+        st.markdown("---")
+        st.header("⚙️ Quantum Architecture")
+        n_qubits = st.slider("Quantum Register Wires (Qubits)", min_value=2, max_value=6, value=4, step=1)
+        st.markdown("**Quantum Map:** Havlíček ZZ Entangling Map")
+        st.markdown("**Quantum Backend:** PennyLane default.qubit")
+
+        st.markdown("---")
+        st.markdown("### 📊 Dataset Status")
+        if ncbi_df is not None:
+            st.success(f"NCBI ClinVar: {len(ncbi_df):,} variants loaded in memory.")
+            st.caption(f"Full Dataset: 78,006 Training / 13,038 Test variants (56 features)")
+
+        st.markdown("---")
+        st.markdown(f"**Current Session:** `{u_name}`")
+        if st.button("🚪 Logout & Return to Landing", key="side_logout", use_container_width=True):
+            st.session_state['authenticated'] = False
+            st.session_state['user'] = None
+            st.session_state['view'] = 'landing'
+            st.rerun()
+
+    tabs = st.tabs(["Upload Patient Report", "My Upload History"])
+
+    # ----------------- TAB 1: Patient Report Upload & Rx Advisor ----------------- #
+    with tabs[0]:
+        st.subheader("📄 Clinical Genetic Report Analyzer, Disease Profiler & Rx Advisor")
+        st.write(
+            "Upload patient molecular pathology reports (PDF, TXT, CSV, JSON) to analyze genetic variants with "
+            "hybrid Quantum-Classical ML, determine disease association & harmfulness percentage, and generate targeted precision medicine and clinical precautions."
+        )
+        st.info(
+            "Research and educational demonstration only. Outputs may include simulated or illustrative "
+            "model results; they are not a medical diagnosis or a treatment recommendation. "
+            "Do not use this application to prescribe medicines or make clinical decisions."
+        )
+
+        col_up1, col_up2 = st.columns([6, 4])
+        with col_up1:
+            uploaded_report_file = st.file_uploader(
+                "Upload Patient Genetic / Clinical Report File:",
+                type=["pdf", "txt", "csv", "json"],
+                help="Upload a molecular genetic test report. Supports PDF pathology reports, text summaries, CSV tables, or JSON records."
+            )
+                    # Save uploaded report to SQLite-linked storage
+            if uploaded_report_file is not None:
+                user = st.session_state.get("user")
+
+                if not user or not user.get("id"):
+                    st.error("Please log in before uploading a report.")
+                else:
+                    file_bytes = uploaded_report_file.getvalue()
+                    upload_signature = hashlib.sha256(file_bytes).hexdigest()
+                    upload_key = f"saved_upload_{user['id']}"
+
+                    if st.session_state.get(upload_key) != upload_signature:
+                        try:
+                            report_id = save_uploaded_report(
+                                user["id"],
+                                uploaded_report_file
+                            )
+
+                            st.session_state[upload_key] = upload_signature
+                            st.success(
+                                f"Report saved successfully! Report ID: {report_id}"
+                            )
+
+                        except Exception as error:
+                            st.error(f"Could not save report: {error}")
+
+        with col_up2:
+            st.markdown("<b>Or Select a Pre-Loaded Verified Clinical Case Report:</b>", unsafe_allow_html=True)
+            preset_report_choice = st.selectbox(
+                "Select Verified Patient Case:",
+                ["-- Choose Sample Patient Report --"] + list(SAMPLE_CLINICAL_REPORTS.keys()),
+                label_visibility="collapsed"
+            )
+
+        # Determine report text to analyze
+        report_text = ""
+        current_source_label = ""
+        if uploaded_report_file is not None:
+            report_text = extract_text_from_upload(uploaded_report_file)
+            current_source_label = f"Uploaded File: {uploaded_report_file.name}"
+        elif preset_report_choice != "-- Choose Sample Patient Report --":
+            sample_data = SAMPLE_CLINICAL_REPORTS[preset_report_choice]
+            report_text = sample_data['raw_text']
+            current_source_label = f"Pre-Loaded Case: {preset_report_choice}"
+
+        with st.expander("Review / Edit Raw Clinical Report Text", expanded=(bool(report_text))):
+            edited_report_text = st.text_area(
+                "Clinical Report Text Content:",
+                value=report_text,
+                height=180,
+                placeholder="Paste or review clinical genetics report text here..."
+            )
+
+        col_action1, col_action2 = st.columns([3, 7])
+        with col_action1:
+            analyze_report_btn = st.button("Analyze Report & Prescribe Therapies", type="primary", use_container_width=True)
+
+        if analyze_report_btn or report_text:
+            active_text = edited_report_text if edited_report_text else report_text
+            if not active_text.strip():
+                st.warning("Please upload a report file, choose a sample case, or paste report text to analyze.")
+            else:
+                with st.spinner("Executing Hybrid Quantum-Classical Genomic Profiling & Clinical Evaluation..."):
+                    parsed_report = parse_clinical_report_text(active_text)
+                    eval_summary = evaluate_clinical_report(parsed_report, system)
+
+                rd = eval_summary['report_data']
+                kn = eval_summary['knowledge']
+                harm_pct = eval_summary['harmfulness_pct']
+                tier = eval_summary['severity_tier']
+                color = eval_summary['severity_color']
+
+                st.markdown("<hr style='border-color:#334155;margin:25px 0 20px 0;'>", unsafe_allow_html=True)
+
+                # Patient & Variant Header Card
+                c_p1, c_p2, c_p3, c_p4 = st.columns(4)
+                with c_p1:
+                    st.markdown(f"""
+                    <div class="metric-card">
+                        <div style="font-size:0.8rem;color:var(--text-color, #64748b);font-weight:600;">PATIENT NAME</div>
+                        <div style="font-size:1.15rem;font-weight:700;color:var(--text-color, #1e293b);margin-top:4px;">👤 {rd['patient_name']}</div>
+                        <div style="font-size:0.8rem;color:#64748b;">Age: {rd['age'] or 'N/A'} | {rd['gender']}</div>
+                    </div>
+                    """, unsafe_allow_html=True)
+                with c_p2:
+                    st.markdown(f"""
+                    <div class="metric-card">
+                        <div style="font-size:0.8rem;color:var(--text-color, #64748b);font-weight:600;">SPECIMEN / CASE ID</div>
+                        <div style="font-size:1.15rem;font-weight:700;color:#38bdf8;margin-top:4px;">🆔 {rd['sample_id']}</div>
+                        <div style="font-size:0.8rem;color:#64748b;">Chr {rd['chrom'] or '17'}:{rd['pos'] or '43045712'}</div>
+                    </div>
+                    """, unsafe_allow_html=True)
+                with c_p3:
+                    st.markdown(f"""
+                    <div class="metric-card">
+                        <div style="font-size:0.8rem;color:var(--text-color, #64748b);font-weight:600;">DETECTED GENE</div>
+                        <div style="font-size:1.15rem;font-weight:700;color:#818cf8;margin-top:4px;"> {rd['detected_gene']}</div>
+                        <div style="font-size:0.8rem;color:#64748b;">{kn.get('inheritance', 'Autosomal')}</div>
+                    </div>
+                    """, unsafe_allow_html=True)
+                with c_p4:
+                    st.markdown(f"""
+                    <div class="metric-card">
+                        <div style="font-size:0.8rem;color:var(--text-color, #64748b);font-weight:600;">GENETIC VARIANT</div>
+                        <div style="font-size:1.15rem;font-weight:700;color:#c084fc;margin-top:4px;">{rd['variant_id'].split(':')[-1]}</div>
+                        <div style="font-size:0.8rem;color:#64748b;">CADD: {rd['cadd_phred']:.1f}</div>
+                    </div>
+                    """, unsafe_allow_html=True)
+
+                st.markdown("<div style='height:15px'></div>", unsafe_allow_html=True)
+
+                # Harmfulness & Verdict Banner
+                st.markdown(f"""
+                <div style="background: rgba({int(color[1:3],16)}, {int(color[3:5],16)}, {int(color[5:7],16)}, 0.12);
+                            border: 2px solid {color}; border-radius: 12px; padding: 20px 24px; margin-bottom: 25px;">
+                    <div style="display:flex; justify-content:space-between; align-items:center;">
+                        <div>
+                            <div style="font-size:0.85rem; letter-spacing:1px; text-transform:uppercase; font-weight:700; color:{color};">
+                                ⚛️ Quantum-Classical Consensus Pathogenicity Verdict
+                            </div>
+                            <div style="font-size:1.6rem; font-weight:800; color:{color}; margin-top:4px;">
+                                {tier}
+                            </div>
+                            <div style="font-size:1rem; color:var(--text-color, #1e293b); margin-top:4px;">
+                                {eval_summary['clinical_verdict']}
+                            </div>
+                        </div>
+                        <div style="text-align:right;">
+                            <div style="font-size:2.8rem; font-weight:900; color:{color}; line-height:1;">
+                                {harm_pct:.1f}%
+                            </div>
+                            <div style="font-size:0.85rem; font-weight:600; color:var(--text-color, #64748b); text-transform:uppercase;">
+                                Harmfulness Risk
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                """, unsafe_allow_html=True)
+
+                # Model Score Breakdown
+                st.markdown("#### Hybrid Quantum & In-Silico Confidence Breakdown")
+                c_sc1, c_sc2, c_sc3, c_sc4 = st.columns(4)
+                with c_sc1:
+                    st.metric("Quantum QSVM Kernel", f"{eval_summary['qsvm_score']*100:.1f}%", help="Havlíček ZZ Feature Map Hilbert Space Kernel Fidelity")
+                with c_sc2:
+                    st.metric("Quantum VQC Ansatz", f"{eval_summary['vqc_score']*100:.1f}%", help="Variational Quantum Circuit Parameter-Shift Classifier")
+                with c_sc3:
+                    st.metric("Random Forest Ensemble", f"{eval_summary['rf_score']*100:.1f}%", help="Classical 100-Tree Genomic Baseline")
+                with c_sc4:
+                    st.metric("In-Silico CADD Phred", f"{rd['cadd_phred']:.1f}", help="Combined Annotation Dependent Depletion (>20 is top 1% deleterious)")
+
+                st.markdown("<hr style='border-color:#334155;margin:25px 0 20px 0;'>", unsafe_allow_html=True)
+
+                # Disease & Pharmacogenomics Columns
+                col_dis, col_rx = st.columns([1, 1])
+
+                with col_dis:
+                    st.markdown("### Associated Disease & Clinical Genetics")
+                    st.markdown(f"""
+                    <div style="background:var(--secondary-background-color, #f1f5f9); border:1px solid var(--app-border, rgba(128,128,128,.28)); border-radius:12px; padding:20px; height:100%;">
+                        <div style="font-size:1.3rem; font-weight:800; color:#38bdf8; margin-bottom:8px;">
+                            {kn['disease_name']}
+                        </div>
+                        <div style="font-size:0.92rem; color:var(--text-color, #64748b); margin-bottom:12px;">
+                            <b>Gene:</b> {kn['gene_full_name']}<br>
+                            <b>Inheritance:</b> <span style="color:var(--text-color, #1e293b);">{kn['inheritance']}</span><br>
+                            <b>Penetrance:</b> <span style="color:var(--text-color, #1e293b);">{kn['penetrance']}</span><br>
+                            <b>Target Organ Systems:</b> <span style="color:var(--text-color, #1e293b);">{', '.join(kn['organ_systems'])}</span>
+                        </div>
+                        <div style="font-size:0.9rem; line-height:1.6; color:var(--text-color, #1e293b); border-top:1px solid var(--app-border, rgba(128,128,128,.28)); padding-top:12px;">
+                            <b>Molecular Pathophysiology:</b><br>
+                            {kn['pathophysiology']}
+                        </div>
+                    </div>
+                    """, unsafe_allow_html=True)
+
+                with col_rx:
+                    st.markdown("### Example Targeted Therapy Information (Not a Prescription)")
+                    for med in kn.get('prescribed_medicines', []):
+                        st.markdown(f"""
+                        <div style="background:var(--secondary-background-color, #f1f5f9); border-radius:8px; padding:16px; margin-bottom:12px; border:1px solid var(--app-border, rgba(128,128,128,.28)); border-left:4px solid #38bdf8;">
+                            <div style="font-size:1.15rem; font-weight:700; color:#38bdf8;">
+                                {med['name']} <span style="font-size:0.8rem; color:var(--text-color, #64748b); font-weight:500;">({med['class']})</span>
+                            </div>
+                            <div style="font-size:0.92rem; color:var(--text-color, #1e293b); margin:6px 0;">
+                                <b>Prescription Regimen:</b> <span style="color:#34d399;">{med['dosage']}</span>
+                            </div>
+                            <div style="font-size:0.85rem; color:var(--text-color, #1e293b);">
+                                <b>Clinical Indication:</b> {med['indication']}
+                            </div>
+                            <div style="font-size:0.82rem; color:var(--text-color, #64748b); margin-top:4px;">
+                                <b>Mechanism of Action:</b> {med['mechanism']}
+                            </div>
+                        </div>
+                        """, unsafe_allow_html=True)
+
+                # Precautions & Clinical Action Plan
+                st.markdown("<div style='height:20px'></div>", unsafe_allow_html=True)
+                st.markdown("### Clinical Precautions, Diagnostic Surveillance & Lifestyle Protocol")
+                for p_idx, prec in enumerate(kn.get('precautions', []), 1):
+                    st.markdown(f"""
+                    <div style="background:var(--secondary-background-color, #f1f5f9); border-radius:8px; padding:12px 18px; margin-bottom:10px; border:1px solid var(--app-border, rgba(128,128,128,.28)); display:flex; gap:12px; align-items:flex-start;">
+                        <div style="font-size:1.1rem; color:#f59e0b; font-weight:800;">#{p_idx}</div>
+                        <div style="color:var(--text-color, #1e293b); font-size:0.93rem; line-height:1.5;">{prec}</div>
+                    </div>
+                    """, unsafe_allow_html=True)
+
+                # Printable Report Download
+                st.markdown("<hr style='border-color:#334155;margin:30px 0 20px 0;'>", unsafe_allow_html=True)
+                st.markdown("### Official Clinical Genetic Pathology Report")
+                report_html = generate_printable_html_report(eval_summary)
+
+                col_down1, col_down2 = st.columns([4, 6])
+                with col_down1:
+                    st.download_button(
+                        label="Download Official Pathology Report (HTML / Printable)",
+                        data=report_html,
+                        file_name=f"Clinical_Genomics_Report_{rd['sample_id']}_{rd['patient_name'].replace(' ', '_')}.html",
+                        mime="text/html",
+                        type="primary",
+                        use_container_width=True
+                    )
+                with col_down2:
+                    st.caption("The downloaded HTML report can be opened in any browser and saved as PDF via browser print (Ctrl+P / Command+P).")
+
+                with st.expander("Preview Official Printable Report", expanded=False):
+                    st.components.v1.html(report_html, height=650, scrolling=True)
+
+    # ----------------- TAB 7: MY UPLOAD HISTORY ----------------- #
+    with tabs[1]:
+        st.subheader("📁 My Uploaded Genetic Reports")
+
+        user = st.session_state.get("user", {})
+        user_id = user.get("id")
+
+        if not user_id:
+            st.warning("Please log in to view your upload history.")
+        else:
+            reports = get_user_reports(user_id)
+
+            if reports:
+                history_df = pd.DataFrame(reports)
+
+                history_df["file_size_kb"] = (
+                    history_df["file_size_bytes"] / 1024
+                ).round(2)
+
+                display_df = history_df[
+                    [
+                        "id",
+                        "original_filename",
+                        "file_type",
+                        "file_size_kb",
+                        "status",
+                        "uploaded_at"
+                    ]
+                ].rename(columns={
+                    "id": "Report ID",
+                    "original_filename": "Filename",
+                    "file_type": "File Type",
+                    "file_size_kb": "Size (KB)",
+                    "status": "Status",
+                    "uploaded_at": "Upload Date"
+                })
+
+                st.metric("Total Reports Uploaded", len(reports))
+                st.dataframe(
+                    display_df,
+                    use_container_width=True,
+                    hide_index=True
+                )
+
+                csv_data = display_df.to_csv(index=False).encode("utf-8")
+
+                st.download_button(
+                    "📥 Download My Upload History",
+                    data=csv_data,
+                    file_name="my_upload_history.csv",
+                    mime="text/csv"
+                )
+            else:
+                st.info("You haven't uploaded any reports yet.")
+
+
+
 
 
 # ========================================================================= #
@@ -1081,5 +1199,5 @@ elif st.session_state.get('view') == 'login':
 elif st.session_state.get('view') == 'signup':
     render_signup_page()
 else:
-    # Default to Landing Page
     render_landing_page()
+    render_public_research_page()
