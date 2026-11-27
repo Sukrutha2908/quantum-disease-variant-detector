@@ -34,6 +34,14 @@ from core.circuit_visualizer import (
     plot_bloch_sphere_vectors
 )
 from data.clinvar_generator import generate_clinvar_dataset, REAL_CLINICAL_PRESETS
+from core.clinical_report_engine import (
+    CLINICAL_KNOWLEDGE_BASE,
+    SAMPLE_CLINICAL_REPORTS,
+    extract_text_from_upload,
+    parse_clinical_report_text,
+    evaluate_clinical_report,
+    generate_printable_html_report
+)
 
 # Page configuration
 st.set_page_config(
@@ -500,15 +508,234 @@ def render_detector_application():
             st.rerun()
 
     tabs = st.tabs([
-        "🔬 Single Variant Detector",
+        "📄 Upload Patient Report & Rx Advisor",
+        "🔬 Single Variant Pathogenicity Detector",
         "📊 Quantum vs Classical Benchmark",
         "⚛️ Quantum Circuit & Hilbert Space",
         "📁 NCBI ClinVar Dataset Explorer",
         "📚 Theory & Educational Hub"
     ])
 
-    # ----------------- TAB 1: Single Variant Detector ----------------- #
+    # ----------------- TAB 1: Patient Report Upload & Rx Advisor ----------------- #
     with tabs[0]:
+        st.subheader("📄 Clinical Genetic Report Analyzer, Disease Profiler & Rx Advisor")
+        st.write(
+            "Upload patient molecular pathology reports (PDF, TXT, CSV, JSON) to analyze genetic variants with "
+            "hybrid Quantum-Classical ML, determine disease association & harmfulness percentage, and generate targeted precision medicine and clinical precautions."
+        )
+
+        col_up1, col_up2 = st.columns([6, 4])
+        with col_up1:
+            uploaded_report_file = st.file_uploader(
+                "📂 Upload Patient Genetic / Clinical Report File:",
+                type=["pdf", "txt", "csv", "json"],
+                help="Upload a molecular genetic test report. Supports PDF pathology reports, text summaries, CSV tables, or JSON records."
+            )
+
+        with col_up2:
+            st.markdown("<b>Or Select a Pre-Loaded Verified Clinical Case Report:</b>", unsafe_allow_html=True)
+            preset_report_choice = st.selectbox(
+                "Select Verified Patient Case:",
+                ["-- Choose Sample Patient Report --"] + list(SAMPLE_CLINICAL_REPORTS.keys()),
+                label_visibility="collapsed"
+            )
+
+        # Determine report text to analyze
+        report_text = ""
+        current_source_label = ""
+        if uploaded_report_file is not None:
+            report_text = extract_text_from_upload(uploaded_report_file)
+            current_source_label = f"Uploaded File: {uploaded_report_file.name}"
+        elif preset_report_choice != "-- Choose Sample Patient Report --":
+            sample_data = SAMPLE_CLINICAL_REPORTS[preset_report_choice]
+            report_text = sample_data['raw_text']
+            current_source_label = f"Pre-Loaded Case: {preset_report_choice}"
+
+        with st.expander("📝 Review / Edit Raw Clinical Report Text", expanded=(bool(report_text))):
+            edited_report_text = st.text_area(
+                "Clinical Report Text Content:",
+                value=report_text,
+                height=180,
+                placeholder="Paste or review clinical genetics report text here..."
+            )
+
+        col_action1, col_action2 = st.columns([3, 7])
+        with col_action1:
+            analyze_report_btn = st.button("🚀 Analyze Report & Prescribe Therapies", type="primary", use_container_width=True)
+
+        if analyze_report_btn or report_text:
+            active_text = edited_report_text if edited_report_text else report_text
+            if not active_text.strip():
+                st.warning("Please upload a report file, choose a sample case, or paste report text to analyze.")
+            else:
+                with st.spinner("Executing Hybrid Quantum-Classical Genomic Profiling & Clinical Evaluation..."):
+                    parsed_report = parse_clinical_report_text(active_text)
+                    eval_summary = evaluate_clinical_report(parsed_report, system)
+
+                rd = eval_summary['report_data']
+                kn = eval_summary['knowledge']
+                harm_pct = eval_summary['harmfulness_pct']
+                tier = eval_summary['severity_tier']
+                color = eval_summary['severity_color']
+
+                st.markdown("<hr style='border-color:#334155;margin:25px 0 20px 0;'>", unsafe_allow_html=True)
+
+                # Patient & Variant Header Card
+                c_p1, c_p2, c_p3, c_p4 = st.columns(4)
+                with c_p1:
+                    st.markdown(f"""
+                    <div class="metric-card">
+                        <div style="font-size:0.8rem;color:#94a3b8;font-weight:600;">PATIENT NAME</div>
+                        <div style="font-size:1.15rem;font-weight:700;color:#e2e8f0;margin-top:4px;">👤 {rd['patient_name']}</div>
+                        <div style="font-size:0.8rem;color:#64748b;">Age: {rd['age'] or 'N/A'} | {rd['gender']}</div>
+                    </div>
+                    """, unsafe_allow_html=True)
+                with c_p2:
+                    st.markdown(f"""
+                    <div class="metric-card">
+                        <div style="font-size:0.8rem;color:#94a3b8;font-weight:600;">SPECIMEN / CASE ID</div>
+                        <div style="font-size:1.15rem;font-weight:700;color:#38bdf8;margin-top:4px;">🆔 {rd['sample_id']}</div>
+                        <div style="font-size:0.8rem;color:#64748b;">Chr {rd['chrom'] or '17'}:{rd['pos'] or '43045712'}</div>
+                    </div>
+                    """, unsafe_allow_html=True)
+                with c_p3:
+                    st.markdown(f"""
+                    <div class="metric-card">
+                        <div style="font-size:0.8rem;color:#94a3b8;font-weight:600;">DETECTED GENE</div>
+                        <div style="font-size:1.15rem;font-weight:700;color:#818cf8;margin-top:4px;">🧬 {rd['detected_gene']}</div>
+                        <div style="font-size:0.8rem;color:#64748b;">{kn.get('inheritance', 'Autosomal')}</div>
+                    </div>
+                    """, unsafe_allow_html=True)
+                with c_p4:
+                    st.markdown(f"""
+                    <div class="metric-card">
+                        <div style="font-size:0.8rem;color:#94a3b8;font-weight:600;">GENETIC VARIANT</div>
+                        <div style="font-size:1.15rem;font-weight:700;color:#c084fc;margin-top:4px;">🔬 {rd['variant_id'].split(':')[-1]}</div>
+                        <div style="font-size:0.8rem;color:#64748b;">CADD: {rd['cadd_phred']:.1f}</div>
+                    </div>
+                    """, unsafe_allow_html=True)
+
+                st.markdown("<div style='height:15px'></div>", unsafe_allow_html=True)
+
+                # Harmfulness & Verdict Banner
+                st.markdown(f"""
+                <div style="background: rgba({int(color[1:3],16)}, {int(color[3:5],16)}, {int(color[5:7],16)}, 0.12);
+                            border: 2px solid {color}; border-radius: 12px; padding: 20px 24px; margin-bottom: 25px;">
+                    <div style="display:flex; justify-content:space-between; align-items:center;">
+                        <div>
+                            <div style="font-size:0.85rem; letter-spacing:1px; text-transform:uppercase; font-weight:700; color:{color};">
+                                ⚛️ Quantum-Classical Consensus Pathogenicity Verdict
+                            </div>
+                            <div style="font-size:1.6rem; font-weight:800; color:{color}; margin-top:4px;">
+                                {tier}
+                            </div>
+                            <div style="font-size:1rem; color:#cbd5e1; margin-top:4px;">
+                                {eval_summary['clinical_verdict']}
+                            </div>
+                        </div>
+                        <div style="text-align:right;">
+                            <div style="font-size:2.8rem; font-weight:900; color:{color}; line-height:1;">
+                                {harm_pct:.1f}%
+                            </div>
+                            <div style="font-size:0.85rem; font-weight:600; color:#94a3b8; text-transform:uppercase;">
+                                Harmfulness Risk
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                """, unsafe_allow_html=True)
+
+                # Model Score Breakdown
+                st.markdown("#### 🔬 Hybrid Quantum & In-Silico Confidence Breakdown")
+                c_sc1, c_sc2, c_sc3, c_sc4 = st.columns(4)
+                with c_sc1:
+                    st.metric("Quantum QSVM Kernel", f"{eval_summary['qsvm_score']*100:.1f}%", help="Havlíček ZZ Feature Map Hilbert Space Kernel Fidelity")
+                with c_sc2:
+                    st.metric("Quantum VQC Ansatz", f"{eval_summary['vqc_score']*100:.1f}%", help="Variational Quantum Circuit Parameter-Shift Classifier")
+                with c_sc3:
+                    st.metric("Random Forest Ensemble", f"{eval_summary['rf_score']*100:.1f}%", help="Classical 100-Tree Genomic Baseline")
+                with c_sc4:
+                    st.metric("In-Silico CADD Phred", f"{rd['cadd_phred']:.1f}", help="Combined Annotation Dependent Depletion (>20 is top 1% deleterious)")
+
+                st.markdown("<hr style='border-color:#334155;margin:25px 0 20px 0;'>", unsafe_allow_html=True)
+
+                # Disease & Pharmacogenomics Columns
+                col_dis, col_rx = st.columns([1, 1])
+
+                with col_dis:
+                    st.markdown("### 🏥 Associated Disease & Clinical Genetics")
+                    st.markdown(f"""
+                    <div style="background:#1e293b; border:1px solid #334155; border-radius:12px; padding:20px; height:100%;">
+                        <div style="font-size:1.3rem; font-weight:800; color:#38bdf8; margin-bottom:8px;">
+                            {kn['disease_name']}
+                        </div>
+                        <div style="font-size:0.92rem; color:#94a3b8; margin-bottom:12px;">
+                            <b>Gene:</b> {kn['gene_full_name']}<br>
+                            <b>Inheritance:</b> <span style="color:#e2e8f0;">{kn['inheritance']}</span><br>
+                            <b>Penetrance:</b> <span style="color:#e2e8f0;">{kn['penetrance']}</span><br>
+                            <b>Target Organ Systems:</b> <span style="color:#e2e8f0;">{', '.join(kn['organ_systems'])}</span>
+                        </div>
+                        <div style="font-size:0.9rem; line-height:1.6; color:#cbd5e1; border-top:1px solid #334155; padding-top:12px;">
+                            <b>Molecular Pathophysiology:</b><br>
+                            {kn['pathophysiology']}
+                        </div>
+                    </div>
+                    """, unsafe_allow_html=True)
+
+                with col_rx:
+                    st.markdown("### 💊 Prescribed Targeted Medicines")
+                    for med in kn.get('prescribed_medicines', []):
+                        st.markdown(f"""
+                        <div style="background:#1e293b; border-radius:8px; padding:16px; margin-bottom:12px; border:1px solid #334155; border-left:4px solid #38bdf8;">
+                            <div style="font-size:1.15rem; font-weight:700; color:#38bdf8;">
+                                💊 {med['name']} <span style="font-size:0.8rem; color:#94a3b8; font-weight:500;">({med['class']})</span>
+                            </div>
+                            <div style="font-size:0.92rem; color:#e2e8f0; margin:6px 0;">
+                                <b>Prescription Regimen:</b> <span style="color:#34d399;">{med['dosage']}</span>
+                            </div>
+                            <div style="font-size:0.85rem; color:#cbd5e1;">
+                                <b>Clinical Indication:</b> {med['indication']}
+                            </div>
+                            <div style="font-size:0.82rem; color:#94a3b8; margin-top:4px;">
+                                <b>Mechanism of Action:</b> {med['mechanism']}
+                            </div>
+                        </div>
+                        """, unsafe_allow_html=True)
+
+                # Precautions & Clinical Action Plan
+                st.markdown("<div style='height:20px'></div>", unsafe_allow_html=True)
+                st.markdown("### 🛡️ Clinical Precautions, Diagnostic Surveillance & Lifestyle Protocol")
+                for p_idx, prec in enumerate(kn.get('precautions', []), 1):
+                    st.markdown(f"""
+                    <div style="background:#1e293b; border-radius:8px; padding:12px 18px; margin-bottom:10px; border:1px solid #334155; display:flex; gap:12px; align-items:flex-start;">
+                        <div style="font-size:1.1rem; color:#f59e0b; font-weight:800;">#{p_idx}</div>
+                        <div style="color:#e2e8f0; font-size:0.93rem; line-height:1.5;">{prec}</div>
+                    </div>
+                    """, unsafe_allow_html=True)
+
+                # Printable Report Download
+                st.markdown("<hr style='border-color:#334155;margin:30px 0 20px 0;'>", unsafe_allow_html=True)
+                st.markdown("### 🖨️ Official Clinical Genetic Pathology Report")
+                report_html = generate_printable_html_report(eval_summary)
+
+                col_down1, col_down2 = st.columns([4, 6])
+                with col_down1:
+                    st.download_button(
+                        label="📥 Download Official Pathology Report (HTML / Printable)",
+                        data=report_html,
+                        file_name=f"Clinical_Genomics_Report_{rd['sample_id']}_{rd['patient_name'].replace(' ', '_')}.html",
+                        mime="text/html",
+                        type="primary",
+                        use_container_width=True
+                    )
+                with col_down2:
+                    st.caption("💡 The downloaded HTML report can be opened in any browser and saved as PDF via browser print (Ctrl+P / Command+P).")
+
+                with st.expander("👁️ Preview Official Printable Report", expanded=False):
+                    st.components.v1.html(report_html, height=650, scrolling=True)
+
+    # ----------------- TAB 2: Single Variant Detector ----------------- #
+    with tabs[1]:
         st.subheader("🔬 Single Variant Pathogenicity Detector")
         
         if data_source_mode == "NCBI ClinVar (78,006 Preprocessed Variants)" and ncbi_df is not None:
@@ -655,8 +882,8 @@ def render_detector_application():
                     fig_state = plot_computational_basis_distribution(statevec, n_qubits=n_qubits)
                     st.plotly_chart(fig_state, use_container_width=True)
 
-    # ----------------- TAB 2: Quantum vs Classical Benchmark ----------------- #
-    with tabs[1]:
+    # ----------------- TAB 3: Quantum vs Classical Benchmark ----------------- #
+    with tabs[2]:
         st.subheader("📊 Quantum vs Classical Benchmark (Real NCBI ClinVar Results)")
         st.write("Empirical performance benchmarks evaluated on the official NCBI ClinVar dataset splits.")
 
@@ -717,8 +944,8 @@ def render_detector_application():
         st.markdown("### 🔲 Confusion Matrices Grid")
         st.plotly_chart(plot_confusion_matrix_grid(eval_results, y_test), use_container_width=True)
 
-    # ----------------- TAB 3: Quantum Circuit & Hilbert Space ----------------- #
-    with tabs[2]:
+    # ----------------- TAB 4: Quantum Circuit & Hilbert Space ----------------- #
+    with tabs[3]:
         st.subheader("⚛️ Quantum Circuit Architecture & Hilbert Space Inspector")
         st.write("Examine the quantum circuit topology, feature embedding gates, and the multi-qubit Bloch state vector.")
 
@@ -750,8 +977,8 @@ def render_detector_application():
         sample_state = q_engine.get_quantum_state(sample_x)
         st.plotly_chart(plot_bloch_sphere_vectors(sample_state, n_qubits=n_qubits), use_container_width=True)
 
-    # ----------------- TAB 4: NCBI ClinVar Dataset Explorer ----------------- #
-    with tabs[3]:
+    # ----------------- TAB 5: NCBI ClinVar Dataset Explorer ----------------- #
+    with tabs[4]:
         st.subheader("📁 NCBI ClinVar Dataset Explorer & Batch Testing")
         
         if ncbi_df is not None:
@@ -815,8 +1042,8 @@ def render_detector_application():
                     csv_bytes = df_test_sample.to_csv(index=False).encode('utf-8')
                     st.download_button("📥 Download Annotated Test Predictions CSV", data=csv_bytes, file_name="ncbi_clinvar_quantum_predictions.csv", mime="text/csv")
 
-    # ----------------- TAB 5: Theory & Educational Hub ----------------- #
-    with tabs[4]:
+    # ----------------- TAB 6: Theory & Educational Hub ----------------- #
+    with tabs[5]:
         st.subheader("📚 Theory, Educational Hub & Ethical Guidelines")
 
         st.markdown("""

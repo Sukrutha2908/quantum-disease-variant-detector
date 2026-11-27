@@ -17,3 +17,19 @@ venv/
 models/
 *.pkl
 *.joblib
+
+# User database
+data/users.db
+
+# Python cache
+__pycache__/
+*.py[cod]
+
+# Virtual environment
+.venv/
+
+# Secrets
+.env
+
+# User-uploaded genetic reports
+uploads/

@@ -1,0 +1,7 @@
+{
+    "model": "Random Forest",
+    "pca_components": 100,
+    "threshold": 0.3,
+    "validation_f1": 0.4257,
+    "validation_roc_auc": 0.6209
+}
