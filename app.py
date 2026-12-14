@@ -889,11 +889,7 @@ def render_detector_application():
             "Upload patient molecular pathology reports (PDF, TXT, CSV, JSON) to analyze genetic variants with "
             "hybrid Quantum-Classical ML, determine disease association & harmfulness percentage, and generate targeted precision medicine and clinical precautions."
         )
-        st.info(
-            "Research and educational demonstration only. Outputs may include simulated or illustrative "
-            "model results; they are not a medical diagnosis or a treatment recommendation. "
-            "Do not use this application to prescribe medicines or make clinical decisions."
-        )
+        
 
         col_up1, col_up2 = st.columns([6, 4])
         with col_up1:
