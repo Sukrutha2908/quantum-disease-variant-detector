@@ -1,0 +1,23 @@
+SYNTHETIC DEMO REPORT - NOT A REAL PATIENT OR CLINICAL REPORT
+
+PATIENT INFORMATION:
+Patient Name: SYNTHETIC DEMO ONLY
+Age: 45 years
+Sex: Female
+Specimen ID: SYN-DEMO-0001
+Assembly: GRCh38
+
+PRIMARY GENOMIC FINDING:
+Gene: BRCA1
+Chromosome: 17:43057062
+Variant: c.5266dupC (p.Gln1756Profs*74)
+REF: T | ALT: TG
+Consequence: frameshift_variant
+Clinical Significance: Not provided
+gnomAD AF: 0.00004
+CADD Phred Score: 34.0
+SIFT Score: 0.00
+PolyPhen-2 Score: 0.99
+PhyloP Score: 7.82
+
+NOTE: Fictional demo input only. This is not a real person's data or a clinical report.

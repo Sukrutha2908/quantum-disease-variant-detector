@@ -1,0 +1,38 @@
+[
+  {
+    "patient_name": "David K. Miller",
+    "sample_id": "GEN-CARD-2026-3190",
+    "age": 45,
+    "gender": "Male",
+    "gene": "LDLR",
+    "chrom": "19",
+    "pos": 11107412,
+    "ref": "A",
+    "alt": "G",
+    "consequence": "missense_variant",
+    "cadd_phred": 29.8,
+    "sift_score": 0.0,
+    "polyphen_score": 0.97,
+    "phylop_score": 7.15,
+    "gnomad_af": 0.00002,
+    "clinical_significance": "Pathogenic"
+  },
+  {
+    "patient_name": "David K. Miller",
+    "sample_id": "GEN-CARD-2026-3190",
+    "age": 45,
+    "gender": "Male",
+    "gene": "TP53",
+    "chrom": "17",
+    "pos": 7676154,
+    "ref": "G",
+    "alt": "C",
+    "consequence": "missense_variant",
+    "cadd_phred": 11.4,
+    "sift_score": 0.48,
+    "polyphen_score": 0.18,
+    "phylop_score": 1.12,
+    "gnomad_af": 0.482,
+    "clinical_significance": "Benign"
+  }
+]

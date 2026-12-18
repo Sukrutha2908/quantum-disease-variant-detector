@@ -67,24 +67,6 @@ def init_user_db():
             )
         """)
 
-        existing = conn.execute(
-            "SELECT id FROM users WHERE username = ?",
-            ("researcher",)
-        ).fetchone()
-
-        if not existing:
-            conn.execute("""
-                INSERT INTO users
-                (username, email, password_hash, full_name, institution)
-                VALUES (?, ?, ?, ?, ?)
-            """, (
-                "researcher",
-                "researcher@genomics.edu",
-                _hash_password("quantum123"),
-                "Dr. Quantum Researcher",
-                "Genomic Medicine Institute"
-            ))
-
 
 def register_user(
     username: str,
@@ -152,6 +134,11 @@ def authenticate_user(login_identifier: str, password: str):
             return False, "No account found with this username or email."
 
         user_id, username, email, stored_hash, full_name, institution = row
+
+        # Block the known credentials from older demo databases without deleting
+        # the account row or any user history. A manually rotated password works.
+        if username == "researcher" and _verify_password("quantum123", stored_hash):
+            return False, "The legacy demo account is disabled. Create or use a personal account."
 
         if not _verify_password(password or "", stored_hash):
             return False, "Incorrect password."

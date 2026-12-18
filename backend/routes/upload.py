@@ -1,16 +1,29 @@
 
-from fastapi import APIRouter, UploadFile, File, HTTPException
+from fastapi import APIRouter, UploadFile, File, HTTPException, Depends
+from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from pathlib import Path
 import pandas as pd
 import io
+from core.auth import authenticate_user
 
 router = APIRouter(prefix="/api/upload", tags=["Genetic Report Upload"])
 
 MAX_FILE_SIZE = 10 * 1024 * 1024  # 10 MB
+security = HTTPBasic()
 
 
 @router.post("/report")
-async def upload_genetic_report(file: UploadFile = File(...)):
+async def upload_genetic_report(
+    file: UploadFile = File(...),
+    credentials: HTTPBasicCredentials = Depends(security),
+):
+    authenticated, _ = authenticate_user(credentials.username, credentials.password)
+    if not authenticated:
+        raise HTTPException(
+            status_code=401,
+            detail="Invalid username or password.",
+            headers={"WWW-Authenticate": "Basic"},
+        )
 
     filename = file.filename or ""
     extension = Path(filename).suffix.lower()
@@ -21,7 +34,7 @@ async def upload_genetic_report(file: UploadFile = File(...)):
             detail="Only CSV and VCF files are supported."
         )
 
-    content = await file.read()
+    content = await file.read(MAX_FILE_SIZE + 1)
 
     if not content:
         raise HTTPException(status_code=400, detail="Uploaded file is empty.")

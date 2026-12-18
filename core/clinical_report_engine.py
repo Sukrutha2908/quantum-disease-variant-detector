@@ -1,4 +1,4 @@
-# Clinical Genetic Report Parser, Disease Profiler & Prescription Advisor
+# Genetic Report Parser and Research Analysis Helpers
 import os
 import re
 import json
@@ -259,16 +259,16 @@ SAMPLE_CLINICAL_REPORTS = {
         'detected_gene': 'BRCA1',
         'variant_id': 'BRCA1:c.5266dupC',
         'chrom': '17',
-        'pos': 43045712,
-        'ref': 'C',
-        'alt': 'CC',
+        'pos': 43057062,
+        'ref': 'T',
+        'alt': 'TG',
         'consequence': 'frameshift_variant',
         'cadd_phred': 34.0,
         'sift_score': 0.00,
         'polyphen_score': 0.99,
         'phylop_score': 7.82,
         'gnomad_af': 0.00004,
-        'clinical_significance': 'Pathogenic',
+        'clinical_significance': 'Not provided',
         'raw_text': """GENOMIC PATHOLOGY & PRECISION MEDICINE LABORATORY
 CLINICAL MOLECULAR GENETICS REPORT
 
@@ -284,10 +284,13 @@ utilizing Illumina NovaSeq platform (mean read depth 350x). Variant calling mapp
 
 PRIMARY GENOMIC FINDING:
 Gene: BRCA1
-Chromosome: 17:43045712
+Chromosome: 17:43057062
+REF: G | ALT: GG
+Consequence: frameshift_variant
 Variant Description: c.5266dupC (p.Gln1756Profs*74) - Founder insertion mutation in exon 20.
 Zygosity: Heterozygous
-Genomic Classification: PATHOGENIC (ACMG Class 1)
+Clinical significance: Not provided by this synthetic sample
+gnomAD AF: 0.00004
 Deleteriousness Metric: CADD Phred 34.0 (Top 0.05% deleterious in human genome)
 SIFT Prediction: 0.00 (Damaging)
 PolyPhen-2 Score: 0.99 (Probably Damaging)
@@ -296,8 +299,7 @@ PhyloP Evolutionary Score: 7.82 (High Conservation)
 INTERPRETATION:
 The heterozygous insertion c.5266dupC in the BRCA1 gene introduces a premature termination codon 74 
 amino acids downstream, resulting in nonsense-mediated mRNA decay and total loss of the C-terminal 
-BRCT homologous recombination repair domain. This variant is firmly classified as Pathogenic for 
-Hereditary Breast and Ovarian Cancer Syndrome (HBOC).
+BRCT homologous recombination repair domain. This synthetic sample is not a clinical classification. Verify any real result against the testing laboratory and current clinical sources.
 """
     },
     'Sample 2: Cancer Predisposition - TP53 Li-Fraumeni Variant': {
@@ -334,7 +336,10 @@ Gene: TP53
 Transcript: NM_000546.6
 Variant: c.818G>A (p.Arg273His)
 Chromosome: 17:7673802
+REF: G | ALT: A
+Consequence: missense_variant
 Classification: PATHOGENIC (Li-Fraumeni Syndrome)
+gnomAD AF: 0.000008
 CADD Phred: 32.5 | SIFT: 0.00 | PolyPhen-2: 0.98 | PhyloP: 8.95
 
 CLINICAL IMPLICATION:
@@ -376,9 +381,12 @@ GENETIC RESULTS:
 Gene: CFTR
 Variant: c.1521_1523delCTT (p.Phe508del)
 Genomic Coordinate: chr7:117559590
+REF: ATCT | ALT: A
+Consequence: inframe_deletion
 Zygosity: Homozygous
 Classification: PATHOGENIC (Classic Cystic Fibrosis with Pancreatic Insufficiency)
-CADD Score: 28.6 | SIFT: 0.01 | PolyPhen: 0.92
+gnomAD AF: 0.0125
+CADD Score: 28.6 | SIFT: 0.01 | PolyPhen: 0.92 | PhyloP: 6.84
 
 DIAGNOSIS:
 Homozygous in-frame deletion of phenylalanine at residue 508 results in misfolding of CFTR inside the 
@@ -420,8 +428,11 @@ Gene: LDLR
 Transcript: NM_000527.5
 Variant: c.662A>G (p.Asp221Gly)
 Location: chr19:11107412
+REF: A | ALT: G
+Consequence: missense_variant
 Classification: PATHOGENIC (Heterozygous Familial Hypercholesterolemia)
-CADD Phred: 29.8 | SIFT: 0.00 | PolyPhen: 0.97
+gnomAD AF: 0.00002
+CADD Phred: 29.8 | SIFT: 0.00 | PolyPhen: 0.97 | PhyloP: 7.15
 
 INTERPRETATION:
 Disrupts ligand-binding repeat 5 of the low-density lipoprotein receptor, severely impairing ApoB-100 binding
@@ -461,9 +472,12 @@ GENOMIC VARIANT:
 Gene: HBB
 Variant: c.20A>T (p.Glu7Val, historically designated Glu6Val) - Sickle Cell Mutation
 Chromosome: 11:5227002
+REF: A | ALT: T
+Consequence: missense_variant
 Zygosity: Homozygous
 Classification: PATHOGENIC (Sickle Cell Anemia / HbSS)
-CADD Score: 26.4 | SIFT: 0.02 | PolyPhen-2: 0.88
+gnomAD AF: 0.021
+CADD Score: 26.4 | SIFT: 0.02 | PolyPhen-2: 0.88 | PhyloP: 6.22
 
 CLINICAL ACTION:
 Converts hydrophilic glutamic acid to hydrophobic valine on beta-globin surface, leading to pathological 
@@ -503,10 +517,12 @@ DETECTED VARIANT:
 Gene: BRCA1
 Variant: c.4837A>G (p.Ser1613Gly)
 Chromosome: 17:43071077
+REF: A | ALT: G
+Consequence: missense_variant
 Zygosity: Heterozygous
 Classification: BENIGN (Common Polymorphism)
-gnomAD Population Allele Frequency: 32.5% (High frequency across global populations)
-CADD Score: 6.2 (Non-damaging) | SIFT: 0.85 (Tolerated) | PolyPhen: 0.04 (Benign)
+gnomAD AF: 0.325 (32.5% across global populations)
+CADD Score: 6.2 (Non-damaging) | SIFT: 0.85 (Tolerated) | PolyPhen: 0.04 (Benign) | PhyloP: -0.15
 
 CLINICAL IMPLICATION:
 This variant is a common, neutral, non-pathogenic human sequence polymorphism. It does NOT confer 
@@ -550,11 +566,12 @@ def extract_text_from_upload(uploaded_file) -> str:
         except Exception:
             return str(uploaded_file.getvalue())
 
-    # 3. CSV Tabular Variant files
+    # 3. CSV tabular variant files. Preserve columns as structured JSON so the
+    # parser can map patient metadata and variant fields reliably.
     elif file_name.endswith('.csv'):
         try:
             df = pd.read_csv(uploaded_file)
-            return f"CSV TABLE ({len(df)} rows):\n" + df.to_string()
+            return "CSV_TABLE_JSON:" + df.to_json(orient="records")
         except Exception as e:
             return f"[Error reading CSV: {str(e)}]"
 
@@ -573,141 +590,290 @@ def extract_text_from_upload(uploaded_file) -> str:
         return ""
 
 
-def parse_clinical_report_text(report_text: str) -> dict:
-    """
-    Intelligently extracts patient demographics, detected gene, mutation notation, 
-    and in-silico metrics from unstructured clinical text using regex.
-    """
-    data = {
-        'patient_name': 'Unknown Patient',
-        'age': None,
-        'gender': 'Unknown',
-        'sample_id': 'UNSPECIFIED',
-        'detected_gene': None,
-        'variant_id': None,
-        'chrom': None,
-        'pos': None,
-        'ref': None,
-        'alt': None,
-        'consequence': 'missense_variant',
-        'cadd_phred': None,
-        'sift_score': None,
-        'polyphen_score': None,
-        'phylop_score': None,
-        'gnomad_af': None,
-        'extracted_significance': None
+def _empty_report_data() -> dict:
+    """Return explicit missing values; never invent patient or variant data."""
+    return {
+        'patient_name': 'Not Available', 'age': None, 'gender': 'Not Available',
+        'sample_id': 'Not Available', 'detected_gene': None, 'variant_id': None,
+        'chrom': None, 'pos': None, 'ref': None, 'alt': None,
+        'consequence': None, 'cadd_phred': None, 'sift_score': None,
+        'polyphen_score': None, 'phylop_score': None, 'gnomad_af': None,
+        'extracted_significance': None, 'variant_count': 0,
+        'source_format': 'text'
     }
 
-    # Extract Patient Name
-    m_name = re.search(r'(?:Patient(?:\s+Name)?|Name):\s*([A-Za-z\s\.\'\-]+?)(?:\s{2,}|DOB|Sex|Gender|Age|\n|$)', report_text, re.IGNORECASE)
-    if m_name and len(m_name.group(1).strip()) > 2:
-        data['patient_name'] = m_name.group(1).strip()
 
-    # Extract Sample/Specimen ID
-    m_spec = re.search(r'(?:Specimen(?:\s+ID)?|Sample(?:\s+ID)?|Accession(?:\s+#)?):\s*([A-Za-z0-9_\-]+)', report_text, re.IGNORECASE)
-    if m_spec:
-        data['sample_id'] = m_spec.group(1).strip()
+def _clean_column_map(record: dict) -> dict:
+    """Normalize common CSV/VCF/ClinVar column aliases to internal field names."""
+    aliases = {
+        'patient_name': ['patient_name', 'patient', 'name', 'patient name'],
+        'sample_id': ['sample_id', 'specimen_id', 'specimen', 'case_id', 'sample', 'accession'],
+        'age': ['age', 'patient_age'],
+        'gender': ['gender', 'sex'],
+        'detected_gene': ['symbol', 'gene', 'gene_symbol', 'detected_gene', 'locus'],
+        'chrom': ['chrom', 'chromosome', 'chr'],
+        'pos': ['pos', 'position', 'start'],
+        'ref': ['ref', 'reference', 'reference_allele'],
+        'alt': ['alt', 'alternate', 'alternate_allele'],
+        'consequence': ['consequence', 'variant_consequence', 'annotation'],
+        'cadd_phred': ['cadd_phred', 'cadd', 'cadd_score', 'cadd_phred_score'],
+        'sift_score': ['sift_score', 'sift'],
+        'polyphen_score': ['polyphen_score', 'polyphen', 'polyphen2'],
+        'phylop_score': ['phylop_score', 'phylop'],
+        'gnomad_af': ['gnomad_af', 'gnomad_af_popmax', 'af', 'allele_frequency', 'af_exac', 'af_exome'],
+        'extracted_significance': ['clinical_significance', 'clnsig', 'classification', 'significance']
+    }
+    normalized = {str(k).strip().lower(): v for k, v in record.items()}
+    out = {}
+    for target, names in aliases.items():
+        for name in names:
+            if name in normalized and pd.notna(normalized[name]) and str(normalized[name]).strip() not in ('', 'nan', 'None'):
+                out[target] = normalized[name]
+                break
+    return out
 
-    # Extract Age
+
+def _normalize_variant_record(record: dict) -> dict:
+    """Map one source row to the model schema without inventing annotations."""
+    data = _empty_report_data()
+    data.update(_clean_column_map(record))
+    for key in ('age', 'pos'):
+        if data.get(key) is not None:
+            try:
+                data[key] = int(float(data[key]))
+            except (TypeError, ValueError):
+                data[key] = None
+    for key in ('cadd_phred', 'sift_score', 'polyphen_score', 'phylop_score', 'gnomad_af'):
+        if data.get(key) is not None:
+            try:
+                data[key] = float(data[key])
+            except (TypeError, ValueError):
+                data[key] = None
+    if data.get('detected_gene'):
+        data['detected_gene'] = str(data['detected_gene']).strip().upper()
+    if data.get('chrom') is not None:
+        data['chrom'] = str(data['chrom']).replace('chr', '').strip()
+    if data.get('consequence') is not None:
+        data['consequence'] = str(data['consequence']).strip().lower()
+    if data.get('ref') is not None:
+        data['ref'] = str(data['ref']).strip().upper()
+    if data.get('alt') is not None:
+        data['alt'] = str(data['alt']).strip().upper()
+    if data.get('detected_gene') and data.get('pos') is not None and data.get('ref') and data.get('alt'):
+        data['variant_id'] = (
+            f"{data['detected_gene']}:chr{data.get('chrom', '?')}:"
+            f"{data['pos']}:{data['ref']}>{data['alt']}"
+        )
+    elif data.get('chrom') is not None and data.get('pos') is not None and data.get('ref') and data.get('alt'):
+        data['variant_id'] = f"chr{data['chrom']}:{data['pos']}:{data['ref']}>{data['alt']}"
+    return data
+
+
+def _parse_structured_records(records: list) -> dict:
+    if not records:
+        raise ValueError('The uploaded CSV/JSON report contains no data rows.')
+    if not all(isinstance(row, dict) for row in records):
+        raise ValueError('Structured report rows must be JSON objects / CSV records.')
+
+    variants = [_normalize_variant_record(row) for row in records]
+    report = _empty_report_data()
+    report['source_format'] = 'structured'
+    report['variant_count'] = len(variants)
+    report['variants'] = variants
+
+    # Patient-level fields are read from the first row that supplies them.
+    for field in ('patient_name', 'sample_id', 'age', 'gender'):
+        for row in variants:
+            value = row.get(field)
+            if value not in (None, '', 'Not Available'):
+                report[field] = value
+                break
+    first_variant = variants[0]
+    for field in ('detected_gene', 'variant_id', 'chrom', 'pos', 'ref', 'alt', 'consequence',
+                  'cadd_phred', 'sift_score', 'polyphen_score', 'phylop_score',
+                  'gnomad_af', 'extracted_significance'):
+        report[field] = first_variant.get(field)
+    return report
+
+
+def parse_clinical_report_text(report_text: str) -> dict:
+    """Parse structured CSV/JSON data or unstructured report text.
+
+    Missing patient/variant annotations remain missing. No default gene, predictor
+    scores, coordinates, or pathogenicity labels are fabricated.
+    """
+    if not report_text or not report_text.strip():
+        raise ValueError('The uploaded report is empty or could not be read.')
+
+    if report_text.startswith('CSV_TABLE_JSON:'):
+        try:
+            records = json.loads(report_text[len('CSV_TABLE_JSON:'):])
+            return _parse_structured_records(records)
+        except (json.JSONDecodeError, TypeError) as exc:
+            raise ValueError(f'Could not parse structured CSV data: {exc}') from exc
+
+    # Also accept raw JSON records.
+    if report_text.lstrip().startswith(('[', '{')):
+        try:
+            obj = json.loads(report_text)
+            records = obj if isinstance(obj, list) else [obj]
+            if records and isinstance(records[0], dict):
+                return _parse_structured_records(records)
+        except json.JSONDecodeError:
+            pass
+
+    data = _empty_report_data()
+    data['source_format'] = 'text'
+
+    m_name = re.search(r'(?:Patient(?:\s+Name)?|Name):\s*([A-Za-z][A-Za-z\s.\'-]*?)(?=\s{2,}|DOB|Sex|Gender|Age|\n|$)', report_text, re.IGNORECASE)
+    if m_name: data['patient_name'] = m_name.group(1).strip()
+    m_spec = re.search(r'(?:Specimen(?:\s+ID)?|Sample(?:\s+ID)?|Accession(?:\s+#)?|Case\s+ID):\s*([A-Za-z0-9_\-]+)', report_text, re.IGNORECASE)
+    if m_spec: data['sample_id'] = m_spec.group(1).strip()
     m_age = re.search(r'(?:Age:?\s*(\d{1,3})|(\d{1,3})\s*(?:years|yo|y\.o\.))', report_text, re.IGNORECASE)
-    if m_age:
-        data['age'] = int(m_age.group(1) or m_age.group(2))
-
-    # Extract Gender
+    if m_age: data['age'] = int(m_age.group(1) or m_age.group(2))
     m_sex = re.search(r'(?:Gender|Sex):\s*(Female|Male|F|M)', report_text, re.IGNORECASE)
-    if m_sex:
-        s = m_sex.group(1).strip().upper()
-        data['gender'] = 'Female' if s.startswith('F') else 'Male'
+    if m_sex: data['gender'] = 'Female' if m_sex.group(1).upper().startswith('F') else 'Male'
 
-    # Detect Known Gene
-    for g in CLINICAL_KNOWLEDGE_BASE.keys():
-        if re.search(r'\b' + re.escape(g) + r'\b', report_text, re.IGNORECASE):
-            data['detected_gene'] = g
-            break
-
-    # If no knowledge-base gene matched, search common genomic symbols
-    if not data['detected_gene']:
-        m_g = re.search(r'(?:Gene|Locus):\s*([A-Z0-9]{3,10})', report_text)
-        if m_g:
-            data['detected_gene'] = m_g.group(1).strip().upper()
-
-    # Extract Variant / Mutation HGVS notation
-    m_var = re.search(r'(c\.\d+[\w\>\<\_delinsdup]+(?:\s*\([^\)]+\))?)', report_text)
-    if m_var:
-        var_str = m_var.group(1).strip()
-        data['variant_id'] = f"{data['detected_gene'] or 'GENE'}:{var_str}"
-
-    # Extract In-Silico Predictors if present
-    m_cadd = re.search(r'CADD(?:\s+Phred)?(?:\s+Score)?[:\s]+(\d+(?:\.\d+)?)', report_text, re.IGNORECASE)
-    if m_cadd:
-        data['cadd_phred'] = float(m_cadd.group(1))
-
-    m_sift = re.search(r'SIFT(?:\s+Score)?[:\s]+(\d+(?:\.\d+)?)', report_text, re.IGNORECASE)
-    if m_sift:
-        data['sift_score'] = float(m_sift.group(1))
-
-    m_poly = re.search(r'PolyPhen(?:-2)?(?:\s+Score)?[:\s]+(\d+(?:\.\d+)?)', report_text, re.IGNORECASE)
-    if m_poly:
-        data['polyphen_score'] = float(m_poly.group(1))
-
-    m_phylo = re.search(r'PhyloP(?:\s+Score)?[:\s]+([\-\+]?\d+(?:\.\d+)?)', report_text, re.IGNORECASE)
-    if m_phylo:
-        data['phylop_score'] = float(m_phylo.group(1))
-
-    m_af = re.search(r'(?:gnomAD(?:\s+AF)?|Allele\s+Freq(?:uency)?):\s*(\d+(?:\.\d+)?(?:[eE][\-\+]?\d+)?)', report_text, re.IGNORECASE)
-    if m_af:
-        data['gnomad_af'] = float(m_af.group(1))
-
-    # Match predefined sample knowledge if gene was detected and variant values are missing
-    if data['detected_gene'] and data['detected_gene'] in CLINICAL_KNOWLEDGE_BASE:
-        g = data['detected_gene']
-        # Fill missing coordinates with canonical values from knowledge base
-        for s_key, s_data in SAMPLE_CLINICAL_REPORTS.items():
-            if s_data['detected_gene'] == g:
-                if data['cadd_phred'] is None:
-                    data['cadd_phred'] = s_data['cadd_phred']
-                if data['sift_score'] is None:
-                    data['sift_score'] = s_data['sift_score']
-                if data['polyphen_score'] is None:
-                    data['polyphen_score'] = s_data['polyphen_score']
-                if data['phylop_score'] is None:
-                    data['phylop_score'] = s_data['phylop_score']
-                if data['gnomad_af'] is None:
-                    data['gnomad_af'] = s_data['gnomad_af']
-                if data['chrom'] is None:
-                    data['chrom'] = s_data['chrom']
-                if data['pos'] is None:
-                    data['pos'] = s_data['pos']
-                if data['ref'] is None:
-                    data['ref'] = s_data['ref']
-                if data['alt'] is None:
-                    data['alt'] = s_data['alt']
-                if not data['variant_id']:
-                    data['variant_id'] = s_data['variant_id']
+    # Prefer an explicit gene field; otherwise detect a known symbol only when present.
+    m_gene = re.search(r'(?:Gene|Locus):\s*([A-Z0-9]{2,15})', report_text, re.IGNORECASE)
+    if m_gene: data['detected_gene'] = m_gene.group(1).upper()
+    else:
+        for gene in CLINICAL_KNOWLEDGE_BASE:
+            if re.search(r'\b' + re.escape(gene) + r'\b', report_text, re.IGNORECASE):
+                data['detected_gene'] = gene
                 break
 
-    # Final defaults if still missing
-    if data['cadd_phred'] is None:
-        data['cadd_phred'] = 25.0
-    if data['sift_score'] is None:
-        data['sift_score'] = 0.02
-    if data['polyphen_score'] is None:
-        data['polyphen_score'] = 0.85
-    if data['phylop_score'] is None:
-        data['phylop_score'] = 5.0
-    if data['gnomad_af'] is None:
-        data['gnomad_af'] = 0.0001
-    if not data['variant_id']:
-        data['variant_id'] = f"{data['detected_gene'] or 'VARIANT'}:c.Unknown"
-    if not data['detected_gene']:
-        data['detected_gene'] = 'BRCA1'
-
+    m_var = re.search(r'\b(c\.[A-Za-z0-9_>*+-]+(?:\s*\([^\)]+\))?)', report_text)
+    if m_var: data['variant_id'] = f"{data['detected_gene'] or 'GENE'}:{m_var.group(1).strip()}"
+    m_coord = re.search(r'(?:chr(?:omosome)?\s*)?([0-9]{1,2}|X|Y):([0-9,]+)', report_text, re.IGNORECASE)
+    if m_coord: data['chrom'], data['pos'] = m_coord.group(1).upper(), int(m_coord.group(2).replace(',', ''))
+    for key, pattern in {
+        'cadd_phred': r'CADD(?:\s+Phred)?(?:\s+Score)?[:\s]+(\d+(?:\.\d+)?)',
+        'sift_score': r'SIFT(?:\s+(?:Score|Prediction))?[:\s]+(\d+(?:\.\d+)?)',
+        'polyphen_score': r'PolyPhen(?:-2)?(?:\s+(?:Score|Prediction))?[:\s]+(\d+(?:\.\d+)?)',
+        'phylop_score': r'PhyloP(?:\s+(?:Evolutionary\s+)?Score)?[:\s]+([+\-]?\d+(?:\.\d+)?)',
+        'gnomad_af': r'(?:gnomAD(?:\s+AF)?|Allele\s+Freq(?:uency)?):\s*(\d+(?:\.\d+)?(?:[eE][+\-]?\d+)?)'
+    }.items():
+        match = re.search(pattern, report_text, re.IGNORECASE)
+        if match: data[key] = float(match.group(1))
+    m_con = re.search(r'(?:Consequence|Variant\s+Effect):\s*([A-Za-z_]+)', report_text, re.IGNORECASE)
+    if m_con: data['consequence'] = m_con.group(1).lower()
+    m_sig = re.search(r'(?:Clinical\s+Significance|Classification):\s*([A-Za-z /_-]+)', report_text, re.IGNORECASE)
+    if m_sig: data['extracted_significance'] = m_sig.group(1).strip()
+    m_refalt = re.search(r'\bREF[:=]\s*([ACGT]+).*?ALT[:=]\s*([ACGT]+)', report_text, re.IGNORECASE | re.DOTALL)
+    if m_refalt: data['ref'], data['alt'] = m_refalt.group(1).upper(), m_refalt.group(2).upper()
+    data['variants'] = [dict(data)]
     return data
 
 
 # ========================================================================= #
 #                   CLINICAL EVALUATION & RISK SYNTHESIZER                  #
 # ========================================================================= #
+def summarize_clinvar_assertions(assertions: list, limit: int = 5) -> dict:
+    """Summarize assertion counts and select a few higher-review examples."""
+    counts = {}
+    for assertion in assertions or []:
+        significance = str(assertion.get("clinical_significance") or "Not provided")
+        counts[significance] = counts.get(significance, 0) + 1
+
+    def rank(assertion):
+        status = str(assertion.get("review_status") or "").lower()
+        if "practice guideline" in status:
+            return 4
+        if "expert panel" in status:
+            return 3
+        if "criteria provided" in status:
+            return 2
+        return 1
+
+    highlights, seen = [], set()
+    for assertion in sorted(assertions or [], key=rank, reverse=True):
+        key = (
+            str(assertion.get("clinical_significance") or "").lower(),
+            str(assertion.get("review_status") or "").lower(),
+            tuple(assertion.get("conditions") or []),
+        )
+        if key not in seen:
+            seen.add(key)
+            highlights.append(assertion)
+            if len(highlights) >= limit:
+                break
+    return {"total": len(assertions or []), "classification_counts": counts, "highlights": highlights}
+
+
+def get_clinical_followup_guidance(gene: str, clinvar_lookup: dict) -> dict | None:
+    """Return cited BRCA1 guidance only for exact, unconflicted P/LP ClinVar matches."""
+    if str(gene or "").strip().upper() != "BRCA1":
+        return None
+    records = (clinvar_lookup or {}).get("records") or []
+    if not clinvar_lookup or not clinvar_lookup.get("found") or not records:
+        return None
+    classifications = [
+        str(record.get("clinical_significance") or "").strip().lower()
+        for record in records
+    ]
+    accepted = {"pathogenic", "likely pathogenic", "pathogenic/likely pathogenic",
+                "pathogenic / likely pathogenic"}
+    if not classifications or any(value not in accepted for value in classifications):
+        return None
+    return {
+        "scope": (
+            "General U.S. guideline topics for people with a clinically confirmed, "
+            "germline pathogenic/likely pathogenic BRCA1 variant. Apply only after "
+            "review by a genetics/oncology care team; prior cancer, surgery, age, "
+            "sex/anatomy, family history, and reproductive plans change the plan."
+        ),
+        "items": [
+            "If breast tissue is present and the person has not had breast cancer: discuss annual breast MRI from age 25; from ages 30 to 75, annual MRI plus mammography is generally recommended. A clinician should individualize timing for personal and family history.",
+            "If the person has ovaries/fallopian tubes and has completed childbearing: discuss risk-reducing removal of both tubes and ovaries (RRSO), generally around ages 35 to 40 for BRCA1. This is elective surgery with fertility and early-menopause effects to weigh with specialists.",
+            "Do not rely on routine CA-125 blood tests or transvaginal ultrasound as an effective substitute for risk-reducing care; ovarian screening has important limitations.",
+            "Risk-reducing mastectomy is an option to discuss based on personal risk, history, and preference; it is not an automatic requirement.",
+            "Ask a genetic counselor about targeted testing for adult blood relatives and reproductive/family planning options.",
+        ],
+        "sources": [
+            ("NCI BRCA1/2 cancer risks and management", "https://www.cancer.gov/publications/pdq/information-summaries/genetics/brca-genes-hp-pdq"),
+            ("NCI surgery to reduce breast cancer risk", "https://www.cancer.gov/types/breast/causes-risk-factors/prevention/preventive-breast-surgery"),
+            ("NCI BRCA gene changes and testing", "https://www.cancer.gov/about-cancer/causes-prevention/genetics/brca-fact-sheet"),
+        ],
+    }
+
+
+def describe_variant_type(variant: dict) -> str:
+    """Describe the supplied molecular consequence or infer a basic allele type."""
+    consequence = str(variant.get("consequence") or "").strip().lower()
+    labels = {
+        "missense_variant": "Missense variant",
+        "synonymous_variant": "Synonymous variant",
+        "stop_gained": "Stop-gained (nonsense) variant",
+        "frameshift_variant": "Frameshift variant",
+        "splice_donor_variant": "Splice donor variant",
+        "splice_acceptor_variant": "Splice acceptor variant",
+        "inframe_insertion": "In-frame insertion",
+        "inframe_deletion": "In-frame deletion",
+        "intron_variant": "Intronic variant",
+        "start_lost": "Start-loss variant",
+        "stop_lost": "Stop-loss variant",
+        "upstream_gene_variant": "Upstream gene variant",
+        "downstream_gene_variant": "Downstream gene variant",
+    }
+    if consequence:
+        return labels.get(consequence, consequence.replace("_", " ").capitalize())
+
+    ref = str(variant.get("ref") or "").strip().upper()
+    alt = str(variant.get("alt") or "").strip().upper()
+    if not ref or not alt:
+        return "Not available from supplied report"
+    if len(ref) == len(alt) == 1:
+        return "Single-nucleotide substitution"
+    if len(ref) == len(alt):
+        return "Multi-nucleotide substitution"
+    if len(alt) > len(ref):
+        return "Insertion / insertion-containing allele"
+    if len(ref) > len(alt):
+        return "Deletion / deletion-containing allele"
+    return "Complex variant"
+
+
 def evaluate_clinical_report(report_data: dict, system: dict) -> dict:
     """
     Executes hybrid Quantum-Classical evaluation on the parsed variant data,
@@ -717,8 +883,21 @@ def evaluate_clinical_report(report_data: dict, system: dict) -> dict:
     q_engine = system['q_engine']
     c_engine = system['c_engine']
 
-    # Transform single variant
-    x_class, x_quant = pipeline.transform_single(report_data)
+    # Require actual annotations used by the trained feature pipeline. Do not
+    # silently replace missing patient-report values with synthetic defaults.
+    required = ['cadd_phred', 'sift_score', 'polyphen_score', 'phylop_score', 'gnomad_af', 'consequence', 'ref', 'alt']
+    missing = [key for key in required if report_data.get(key) is None or report_data.get(key) == '']
+    if missing:
+        labels = ', '.join(missing)
+        raise ValueError(
+            f"Prediction not run: the report is missing required model annotations ({labels}). "
+            "Add verified annotations or use a report that contains these fields."
+        )
+    # Normalize AF/consequence keys expected by GenomicFeaturePipeline.
+    model_input = dict(report_data)
+    model_input['gnomad_af'] = float(model_input['gnomad_af'])
+    model_input['consequence'] = str(model_input['consequence']).lower()
+    x_class, x_quant = pipeline.transform_single(model_input)
 
     # Calculate model probabilities
     vqc_prob = float(q_engine.predict_vqc_proba(x_quant)[0, 1])
@@ -732,50 +911,26 @@ def evaluate_clinical_report(report_data: dict, system: dict) -> dict:
 
     # Risk Tier Classification
     if consensus_score >= 0.70:
-        severity_tier = 'HIGH RISK / PATHOGENIC'
+        severity_tier = 'HIGHER EXPERIMENTAL MODEL SCORE'
         severity_color = '#ef4444' # Red
         badge_class = 'badge-danger'
         clinical_verdict = 'Disease-Associated / Deleterious Pathogenic Mutation'
     elif consensus_score >= 0.40:
-        severity_tier = 'MODERATE RISK / LIKELY PATHOGENIC (VUS)'
+        severity_tier = 'INTERMEDIATE EXPERIMENTAL MODEL SCORE'
         severity_color = '#f59e0b' # Amber
         badge_class = 'badge-warning'
         clinical_verdict = 'Variant of Uncertain Clinical Significance (Borderline)'
     else:
-        severity_tier = 'LOW RISK / LIKELY BENIGN'
+        severity_tier = 'LOWER EXPERIMENTAL MODEL SCORE'
         severity_color = '#10b981' # Green
         badge_class = 'badge-success'
         clinical_verdict = 'Benign Polymorphism / Non-Pathogenic Sequence Variant'
 
     # Lookup Knowledge Base
-    gene_key = report_data.get('detected_gene', 'BRCA1').upper()
+    gene_key = (report_data.get('detected_gene') or 'UNKNOWN').upper()
     knowledge = CLINICAL_KNOWLEDGE_BASE.get(gene_key, None)
 
-    if not knowledge:
-        # Fallback generic profile
-        knowledge = {
-            'gene_full_name': f"{gene_key} Genomic Locus",
-            'chromosome': str(report_data.get('chrom', '1')),
-            'disease_name': f"{gene_key}-Related Genetic Susceptibility",
-            'inheritance': 'Investigational / Not Defined',
-            'penetrance': 'Variable penetrance based on genomic background',
-            'organ_systems': ['Systemic / Multi-organ'],
-            'pathophysiology': 'Alters functional codon architecture, affecting cellular homeostasis and biochemical pathways.',
-            'prescribed_medicines': [
-                {
-                    'name': 'Standard Targeted Therapy / Investigational Protocol',
-                    'class': 'Precision Medicine Regimen',
-                    'dosage': 'Consult clinical genomicist for clinical trial options',
-                    'indication': f'Patients with confirmed {gene_key} pathogenic alteration.',
-                    'mechanism': 'Mechanistic target under active pharmacogenomic investigation.'
-                }
-            ],
-            'precautions': [
-                'Consult a board-certified Medical Geneticist and Genetic Counselor.',
-                'Perform comprehensive functional assays or transcriptomic validation.',
-                'Cascade screening for relevant family relatives where indicated.'
-            ]
-        }
+    # Unknown genes intentionally have no inferred disease profile.
 
     return {
         'report_data': report_data,
@@ -787,138 +942,208 @@ def evaluate_clinical_report(report_data: dict, system: dict) -> dict:
         'harmfulness_pct': harmfulness_pct,
         'severity_tier': severity_tier,
         'severity_color': severity_color,
-        'clinical_verdict': clinical_verdict,
+        'clinical_verdict': 'Experimental model output only; not a clinical diagnosis or ACMG classification.',
+        'score_type': 'experimental_model_score',
         'knowledge': knowledge
     }
 
 
+def evaluate_clinical_report_batch(report_data: dict, system: dict) -> dict:
+    """Evaluate each variant independently and create a descriptive patient summary.
+
+    A patient-level average probability is deliberately not calculated: variant
+    model scores are not calibrated clinical probabilities and cannot be combined
+    into an individual's disease risk.
+    """
+    variants = report_data.get('variants') or [report_data]
+    results = []
+    for index, variant in enumerate(variants, start=1):
+        item = dict(variant)
+        if not item.get('variant_id'):
+            chrom, pos, ref, alt = (item.get(k) for k in ('chrom', 'pos', 'ref', 'alt'))
+            if all(v not in (None, '') for v in (chrom, pos, ref, alt)):
+                item['variant_id'] = f"chr{chrom}:{pos}:{ref}>{alt}"
+        try:
+            evaluated = evaluate_clinical_report(item, system)
+            evaluated['evaluation_status'] = 'Evaluated'
+            evaluated['evaluation_message'] = 'Experimental model score generated from supplied annotations.'
+        except (ValueError, KeyError, TypeError, AttributeError) as exc:
+            evaluated = {
+                'report_data': item,
+                'evaluation_status': 'Not evaluated',
+                'evaluation_message': str(exc),
+                'knowledge': CLINICAL_KNOWLEDGE_BASE.get((item.get('detected_gene') or '').upper())
+            }
+        evaluated['variant_number'] = index
+        evaluated['variant_id'] = item.get('variant_id') or 'Variant details incomplete'
+        evaluated['gene'] = item.get('detected_gene') or 'Not available'
+        evaluated['extracted_significance'] = item.get('extracted_significance')
+        results.append(evaluated)
+
+    scored = [r for r in results if r['evaluation_status'] == 'Evaluated']
+    unscored = len(results) - len(scored)
+    patient_summary = {
+        'total_variants': len(results),
+        'evaluated_variants': len(scored),
+        'not_evaluated_variants': unscored,
+        'genes': sorted({str(r['gene']) for r in results if r['gene'] != 'Not available'}),
+        'mean_experimental_score': (
+            float(np.mean([r['harmfulness_pct'] for r in scored])) if scored else None
+        ),
+        'score_note': 'Descriptive mean across evaluated variants only; not a patient disease-risk probability.'
+    }
+    return {'report_data': report_data, 'variants': results, 'patient_summary': patient_summary}
+
+
+def generate_printable_html_batch_report(batch_result: dict) -> str:
+    """Create a downloadable report with one section per variant and a patient summary."""
+    from html import escape
+    rd = batch_result['report_data']
+    summary = batch_result['patient_summary']
+    rows = []
+    for item in batch_result['variants']:
+        variant = item.get('report_data', {})
+        gene = escape(str(item.get('gene', 'Not available')))
+        variant_id = escape(str(item.get('variant_id', 'Not available')))
+        consequence = escape(str(variant.get('consequence') or 'Not available'))
+        variant_type = escape(describe_variant_type(variant))
+        significance = escape(str(item.get('extracted_significance') or 'Not provided'))
+        disease = (item.get('knowledge') or {}).get('disease_name')
+        disease_text = escape(disease) if disease else 'No curated gene-level association available.'
+        if item['evaluation_status'] == 'Evaluated':
+            score_text = f"{item['harmfulness_pct']:.1f}% — experimental model score"
+            status_text = escape(item['severity_tier'])
+            model_details = (
+                f"QSVM {item['qsvm_score']*100:.1f}% | VQC {item['vqc_score']*100:.1f}% | "
+                f"Random Forest {item['rf_score']*100:.1f}%"
+            )
+        else:
+            score_text = 'Not generated'
+            status_text = 'Not evaluated — required annotations missing or model error'
+            model_details = escape(item.get('evaluation_message', ''))
+        clinvar = item.get("clinvar_lookup") or {}
+        guidance = get_clinical_followup_guidance(item.get("gene"), clinvar)
+        guidance_html = ""
+        if guidance:
+            items_html = "".join(f"<li>{escape(text)}</li>" for text in guidance["items"])
+            sources_html = " ".join(
+                f"<a href=\"{escape(url, quote=True)}\">{escape(title)}</a>"
+                for title, url in guidance["sources"]
+            )
+            guidance_html = (
+                f"<div class=\"guidance\"><b>BRCA1 guideline topics to discuss with a care team</b>"
+                f"<p>{escape(guidance['scope'])}</p><ul>{items_html}</ul>"
+                f"<p>Sources: {sources_html}</p></div>"
+            )
+        clinvar_html = ""
+        if clinvar.get("found") and clinvar.get("records"):
+            assertions = []
+            for record in clinvar["records"]:
+                conditions = ", ".join(record.get("conditions") or []) or "Not stated"
+                url = escape(str(record.get("source_url") or "https://www.ncbi.nlm.nih.gov/clinvar/"), quote=True)
+                assertion_summary = summarize_clinvar_assertions(record.get("assertions") or [])
+                counts_text = "; ".join(
+                    f"{escape(str(name))}: {count}"
+                    for name, count in sorted(assertion_summary["classification_counts"].items())
+                ) or "No submitted classifications provided"
+                assertion_items = []
+                for assertion in assertion_summary["highlights"]:
+                    assertion_conditions = ", ".join(assertion.get("conditions") or []) or "Not stated"
+                    assertion_items.append(
+                        f"<li>{escape(str(assertion.get('clinical_significance', 'Not stated')))}; "
+                        f"{escape(str(assertion.get('review_status', 'Not stated')))}; "
+                        f"condition(s): {escape(assertion_conditions)}</li>"
+                    )
+                assertion_html = (
+                    f"<p><b>Submitted assertions:</b> {assertion_summary['total']} ({counts_text}). "
+                    "The aggregate classification may not represent every condition.</p>"
+                    + (
+                        "<details><summary>Selected submitted assertions</summary><ul>"
+                        + "".join(assertion_items) + "</ul></details>"
+                        if assertion_items else ""
+                    )
+                )
+                assertions.append(
+                    f"<li><b>ClinVar aggregate:</b> {escape(str(record.get('clinical_significance', 'Not stated')))}; "
+                    f"<b>Review status:</b> {escape(str(record.get('review_status', 'Not stated')))}; "
+                    f"<b>Condition(s):</b> {escape(conditions)}; "
+                    f"<b>Accession:</b> {escape(str(record.get('vcv_accession', 'Not provided')))} "
+                    f"(<a href=\"{url}\">NCBI ClinVar</a>){assertion_html}</li>"
+                )
+            clinvar_html = "<p><b>NCBI ClinVar assertions:</b></p><ul>" + "".join(assertions) + "</ul>"
+        elif clinvar:
+            clinvar_html = (
+                f"<p><b>NCBI ClinVar lookup:</b> {escape(str(clinvar.get('status', 'Not performed')))}<br>"
+                f"{escape(str(clinvar.get('note', '')))}</p>"
+            )
+        rows.append(f"""<section class="variant"><h2>Variant {item['variant_number']}: {gene}</h2>
+        <p><b>Variant:</b> {variant_id}<br><b>Variant type:</b> {variant_type}<br><b>Consequence:</b> {consequence}<br>
+        <b>Source clinical significance:</b> {significance}<br><b>Gene-level information:</b> {disease_text}</p>
+        {clinvar_html}{guidance_html}
+        <p><b>Evaluation:</b> {escape(status_text)}<br><b>Score:</b> {escape(score_text)}<br>{model_details}</p></section>""")
+    mean_text = (f"{summary['mean_experimental_score']:.1f}% (descriptive mean only; not a clinical risk probability)"
+                 if summary['mean_experimental_score'] is not None else 'Not available — no variants were evaluated.')
+    return f"""<!doctype html><html><head><meta charset="utf-8"><title>Genomic Research Report</title>
+    <style>body{{font:15px Arial,sans-serif;color:#1f2937;margin:32px;line-height:1.5}}h1{{color:#075985}}.notice{{padding:12px;background:#fff7ed;border:1px solid #c2410c}}
+    .summary,.variant,.guidance{{border:1px solid #cbd5e1;border-radius:8px;padding:16px;margin:16px 0}}h2{{font-size:19px;color:#334155}}
+    </style></head><body><div class="notice"><b>Research / educational output only.</b> Not clinically validated. Not a diagnosis, ACMG classification, treatment recommendation, or clinical risk estimate.</div>
+    <h1>Quantum Disease Variant Detector — Research Report</h1>
+    <div class="summary"><h2>Patient-level summary</h2><b>Patient:</b> {escape(str(rd.get('patient_name') or 'Not available'))}<br>
+    <b>Specimen:</b> {escape(str(rd.get('sample_id') or 'Not available'))}<br>
+    <b>Total variants:</b> {summary['total_variants']}<br><b>Individually evaluated:</b> {summary['evaluated_variants']}<br>
+    <b>Not evaluated:</b> {summary['not_evaluated_variants']}<br><b>Mean experimental score:</b> {mean_text}</div>
+    {''.join(rows)}
+    <section class="summary"><h2>General follow-up and precautions</h2>
+    <ul><li>Confirm the variant notation and genome assembly with the testing laboratory.</li>
+    <li>Review the finding with a qualified genetics professional in the context of personal and family history.</li>
+    <li>Do not start, stop, or change treatment or screening based only on this report.</li>
+    <li>Use current condition-specific clinical guidance and the treating care team's advice for precautions.</li></ul>
+    <p>This application does not estimate an individual's probability of developing disease. ClinVar classifications are variant-condition assertions, not patient-specific risk estimates.</p>
+    <small>Gene-level associations are informational only. Variant-level clinical evidence must be independently verified using an authoritative clinical source.</small></section>
+    </body></html>"""
+
+
 # ========================================================================= #
-#                   HTML PRINTABLE CLINICAL REPORT GENERATOR                #
+#                   HTML PRINTABLE RESEARCH REPORT GENERATOR                #
 # ========================================================================= #
 def generate_printable_html_report(eval_summary: dict) -> str:
-    """Generates a clean, professional, print-ready HTML medical report."""
-    rd = eval_summary['report_data']
-    kn = eval_summary['knowledge']
-    harm_pct = eval_summary['harmfulness_pct']
-    tier = eval_summary['severity_tier']
-    color = eval_summary['severity_color']
+    """Generate an escaped, research-only single-variant HTML report."""
+    from html import escape
 
-    rx_html = ""
-    for med in kn.get('prescribed_medicines', []):
-        rx_html += f"""
-        <div style="background:#f8fafc; border-left:4px solid #0284c7; padding:12px 16px; margin-bottom:12px; border-radius:4px;">
-            <div style="font-size:1.05rem; font-weight:700; color:#0f172a;">💊 {med['name']} <span style="font-size:0.85rem; color:#64748b; font-weight:500;">({med['class']})</span></div>
-            <div style="font-size:0.9rem; color:#334155; margin:4px 0;"><b>Recommended Regimen:</b> {med['dosage']}</div>
-            <div style="font-size:0.85rem; color:#475569;"><b>Clinical Indication:</b> {med['indication']}</div>
-            <div style="font-size:0.82rem; color:#64748b; margin-top:2px;"><b>Pharmacologic Mechanism:</b> {med['mechanism']}</div>
-        </div>
-        """
-
-    precautions_html = ""
-    for p in kn.get('precautions', []):
-        precautions_html += f"<li style='margin-bottom:8px; line-height:1.5; color:#334155;'>{p}</li>"
-
-    html = f"""<!DOCTYPE html>
-<html>
-<head>
-    <meta charset="utf-8">
-    <title>Quantum Genomic Clinical Pathology Report - {rd['patient_name']}</title>
-    <style>
-        body {{ font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; color: #1e293b; background: #ffffff; padding: 30px; margin: 0; }}
-        .header-box {{ display: flex; justify-content: space-between; border-bottom: 2px solid #0284c7; padding-bottom: 15px; margin-bottom: 25px; }}
-        .clinic-name {{ font-size: 1.6rem; font-weight: 800; color: #0284c7; }}
-        .clinic-sub {{ font-size: 0.85rem; color: #64748b; text-transform: uppercase; letter-spacing: 1px; }}
-        .info-grid {{ display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; background: #f1f5f9; padding: 16px; border-radius: 8px; margin-bottom: 25px; font-size: 0.9rem; }}
-        .info-grid div span {{ display: block; font-size: 0.75rem; color: #64748b; text-transform: uppercase; font-weight: 600; }}
-        .section-title {{ font-size: 1.15rem; font-weight: 700; color: #0f172a; border-bottom: 1px solid #cbd5e1; padding-bottom: 6px; margin: 25px 0 15px 0; }}
-        .verdict-box {{ border: 2px solid {color}; background: #fef2f2; border-radius: 8px; padding: 16px 20px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 25px; }}
-        .verdict-text {{ font-size: 1.3rem; font-weight: 800; color: {color}; }}
-        .pct-badge {{ font-size: 2rem; font-weight: 900; color: {color}; text-align: right; }}
-        .metrics-table {{ width: 100%; border-collapse: collapse; font-size: 0.88rem; margin-bottom: 20px; }}
-        .metrics-table th, .metrics-table td {{ border: 1px solid #e2e8f0; padding: 8px 12px; text-align: left; }}
-        .metrics-table th {{ background: #f8fafc; color: #475569; }}
-        .footer-sign {{ margin-top: 40px; border-top: 1px dashed #cbd5e1; padding-top: 20px; display: flex; justify-content: space-between; font-size: 0.85rem; color: #64748b; }}
-        @media print {{
-            body {{ padding: 0; }}
-            .no-print {{ display: none; }}
-        }}
-    </style>
-</head>
-<body>
-    <div class="header-box">
-        <div>
-            <div class="clinic-name">⚛️ QUANTUM GENOMICS PRECISION MEDICINE</div>
-            <div class="clinic-sub">Clinical Molecular Pathology & Pharmacogenomic Advisory</div>
-        </div>
-        <div style="text-align:right; font-size:0.85rem; color:#64748b;">
-            <b>Report ID:</b> QG-{rd['sample_id']}<br>
-            <b>Date Issued:</b> November 27, 2026
-        </div>
-    </div>
-
-    <div class="info-grid">
-        <div><span>Patient Name</span><b>{rd['patient_name']}</b></div>
-        <div><span>Age / Gender</span><b>{rd['age'] or 'N/A'} yrs / {rd['gender']}</b></div>
-        <div><span>Specimen ID</span><b>{rd['sample_id']}</b></div>
-        <div><span>Analyzed Gene</span><b style="color:#0284c7;">{rd['detected_gene']} (Chr {rd['chrom'] or '17'})</b></div>
-    </div>
-
-    <div class="verdict-box" style="background: {color}10;">
-        <div>
-            <div style="font-size:0.85rem; text-transform:uppercase; color:#64748b; font-weight:700;">Hybrid Quantum-Classical Pathogenicity Verdict</div>
-            <div class="verdict-text">{tier}</div>
-            <div style="font-size:0.95rem; color:#334155; margin-top:4px;">{eval_summary['clinical_verdict']}</div>
-        </div>
-        <div class="pct-badge">
-            {harm_pct:.1f}%
-            <div style="font-size:0.75rem; text-transform:uppercase; color:#64748b; font-weight:600;">Harmfulness Risk</div>
-        </div>
-    </div>
-
-    <div class="section-title">🧬 Variant Classification & Model Confidence</div>
-    <table class="metrics-table">
-        <tr>
-            <th>Evaluated Genomic Marker</th>
-            <th>Quantum QSVM Kernel Score</th>
-            <th>Quantum VQC Score</th>
-            <th>Random Forest Baseline</th>
-            <th>In-Silico CADD Phred</th>
-        </tr>
-        <tr>
-            <td><b>{rd['variant_id']}</b></td>
-            <td><b>{eval_summary['qsvm_score']*100:.1f}%</b></td>
-            <td><b>{eval_summary['vqc_score']*100:.1f}%</b></td>
-            <td><b>{eval_summary['rf_score']*100:.1f}%</b></td>
-            <td><b>{rd['cadd_phred']:.1f}</b></td>
-        </tr>
-    </table>
-
-    <div class="section-title">🏥 Associated Clinical Syndrome</div>
-    <div style="background:#f8fafc; padding:12px 16px; border-radius:6px; margin-bottom:20px; font-size:0.92rem;">
-        <div style="font-weight:700; color:#0f172a; font-size:1.05rem;">{kn['disease_name']}</div>
-        <div style="color:#475569; margin:4px 0;"><b>Inheritance:</b> {kn['inheritance']} | <b>Penetrance:</b> {kn['penetrance']}</div>
-        <div style="color:#334155; margin-top:6px;">{kn['pathophysiology']}</div>
-    </div>
-
-    <div class="section-title">💊 Prescribed Targeted Pharmacotherapy & Medications</div>
-    {rx_html}
-
-    <div class="section-title">🛡️ Clinical Precautions, Surveillance & Lifestyle Protocols</div>
-    <ul style="padding-left:20px; margin-top:5px;">
-        {precautions_html}
-    </ul>
-
-    <div class="footer-sign">
-        <div>
-            <b>Quantum Precision Genomics Platform</b><br>
-            PennyLane NISQ Simulator & NCBI ClinVar Repository Verified
-        </div>
-        <div style="text-align:right;">
-            <b>Director of Molecular Pathology:</b> Dr. S. Sukrutha, PhD, FACMG<br>
-            Electronically Signed & Authenticated
-        </div>
-    </div>
-</body>
-</html>
-"""
-    return html
+    rd = eval_summary.get("report_data") or {}
+    knowledge = eval_summary.get("knowledge") or {}
+    def safe(value):
+        return escape(str(value if value not in (None, "") else "Not available"))
+    patient, sample_id = safe(rd.get("patient_name")), safe(rd.get("sample_id"))
+    gene, variant_id = safe(rd.get("detected_gene")), safe(rd.get("variant_id"))
+    consequence = safe(rd.get("consequence"))
+    significance = safe(rd.get("extracted_significance"))
+    disease = safe(knowledge.get("disease_name", "No curated gene-level association available"))
+    score = float(eval_summary.get("harmfulness_pct", 0.0))
+    tier = safe(eval_summary.get("severity_tier", "Not available"))
+    qsvm = float(eval_summary.get("qsvm_score", 0.0)) * 100
+    vqc = float(eval_summary.get("vqc_score", 0.0)) * 100
+    rf = float(eval_summary.get("rf_score", 0.0)) * 100
+    cadd = rd.get("cadd_phred")
+    cadd_text = safe(f"{float(cadd):.1f}" if cadd is not None else None)
+    return f"""<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>Research variant report</title>
+<style>body{{font:15px Arial,sans-serif;color:#1f2937;margin:32px;line-height:1.5}}
+.notice{{padding:12px;background:#fff7ed;border:1px solid #c2410c;border-radius:6px}}
+.card{{border:1px solid #cbd5e1;border-radius:8px;padding:16px;margin:16px 0}}
+h1,h2{{color:#075985}}small{{color:#475569}}</style></head><body>
+<div class="notice"><b>Research / educational output only.</b> This experimental software is not clinically validated. Its scores are not diagnoses, ACMG classifications, treatment recommendations, or clinical risk probabilities.</div>
+<h1>Quantum Disease Variant Detector - Research Report</h1>
+<div class="card"><h2>Source information</h2>
+<b>Patient:</b> {patient}<br><b>Specimen:</b> {sample_id}<br><b>Gene:</b> {gene}<br>
+<b>Variant:</b> {variant_id}<br><b>Consequence:</b> {consequence}<br>
+<b>Clinical significance in source report:</b> {significance}</div>
+<div class="card"><h2>Experimental model output</h2>
+<b>Result:</b> {tier}<br><b>Experimental model score:</b> {score:.1f}% (not a clinical risk probability)<br>
+<b>QSVM:</b> {qsvm:.1f}% | <b>VQC:</b> {vqc:.1f}% | <b>Random Forest:</b> {rf:.1f}%<br>
+<b>CADD Phred supplied:</b> {cadd_text}</div>
+<div class="card"><h2>Gene-level informational context</h2>{disease}
+<p>This gene-level context does not establish an association for this specific variant. Verify clinical evidence with qualified professionals and authoritative sources.</p></div>
+<small>Clinical significance above was extracted from the source report and is not independently verified by this application.</small>
+</body></html>"""

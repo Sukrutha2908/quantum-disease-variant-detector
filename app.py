@@ -1,5 +1,6 @@
 # Quantum Disease Variant Detector - Streamlit Web Application
 import hashlib
+import io
 import time
 import os
 import sys
@@ -41,12 +42,19 @@ from core.circuit_visualizer import (
     plot_bloch_sphere_vectors
 )
 from data.clinvar_generator import generate_clinvar_dataset, REAL_CLINICAL_PRESETS
+from core.clinvar_client import lookup_clinvar_variant
+
 from core.clinical_report_engine import (
     CLINICAL_KNOWLEDGE_BASE,
     SAMPLE_CLINICAL_REPORTS,
     extract_text_from_upload,
     parse_clinical_report_text,
     evaluate_clinical_report,
+    evaluate_clinical_report_batch,
+    describe_variant_type,
+    get_clinical_followup_guidance,
+    summarize_clinvar_assertions,
+    generate_printable_html_batch_report,
     generate_printable_html_report
 )
 
@@ -357,7 +365,7 @@ def render_login_page():
         password = st.text_input("Password", type="password", key="login_pw")
 
         st.markdown("<div style='height:10px'></div>", unsafe_allow_html=True)
-        if st.button("🚀 Sign In", type="primary", use_container_width=True):
+        if st.button("Sign In", type="primary", use_container_width=True):
             if not login_id or not password:
                 st.error("Please enter both username/email and password.")
             else:
@@ -369,15 +377,6 @@ def render_login_page():
                     st.rerun()
                 else:
                     st.error(result)
-
-        st.markdown("<div style='text-align:center;color:#64748b;margin:15px 0;'>─── OR ───</div>", unsafe_allow_html=True)
-        if st.button("⚡ 1-Click Demo Login (Researcher Account)", use_container_width=True):
-            success, result = authenticate_user("researcher", "quantum123")
-            if success:
-                st.session_state['authenticated'] = True
-                st.session_state['user'] = result
-                st.session_state['view'] = 'app'
-                st.rerun()
 
         st.markdown("<hr style='border-color:#334155;margin:20px 0;'>", unsafe_allow_html=True)
         c_switch1, c_switch2 = st.columns(2)
@@ -467,7 +466,6 @@ def render_public_research_page():
     st.markdown('<div class="sub-title">Public Research Workspace • Hybrid Quantum-Classical Genomic Variant Exploration</div>', unsafe_allow_html=True)
     st.caption("Explore the research demonstrations below. Patient report uploads and personal history are available only after signing in.")
 
-    system = load_system(n_qubits=4)
     ncbi_df = load_ncbi_clinvar_sample(max_rows=10000)
     results_meta = load_ncbi_results_metadata()
 
@@ -487,6 +485,8 @@ def render_public_research_page():
         if ncbi_df is not None:
             st.success(f"NCBI ClinVar: {len(ncbi_df):,} variants loaded in memory.")
             st.caption("Full Dataset: 78,006 Training / 13,038 Test variants (56 features)")
+
+    system = load_system(n_qubits=n_qubits)
 
     tabs = st.tabs([
         "Single Variant Pathogenicity Detector",
@@ -534,7 +534,7 @@ def render_public_research_page():
                 'variant_id': f"NCBI_VAR_{variant_idx}",
                 'gene': 'NCBI_GENE',
                 'chrom': '17',
-                'pos': 43045712,
+                'pos': 43057062,
                 'ref': 'C',
                 'alt': 'T',
                 'consequence': 'missense_variant',
@@ -559,10 +559,10 @@ def render_public_research_page():
             with col1:
                 gene = st.text_input("Gene Symbol", value=preset_dict['gene'] if preset_dict else "BRCA1")
                 chrom = st.selectbox("Chromosome", [str(c) for c in range(1, 23)] + ['X', 'Y'], index=16 if not preset_dict else ([str(c) for c in range(1, 23)] + ['X', 'Y']).index(preset_dict['chrom']))
-                pos = st.number_input("Genomic Coordinate (GRCh38)", value=preset_dict['pos'] if preset_dict else 43045712, step=1)
+                pos = st.number_input("Genomic Coordinate (GRCh38)", value=preset_dict['pos'] if preset_dict else 43057062, step=1)
             with col2:
-                ref = st.text_input("Reference Allele", value=preset_dict['ref'] if preset_dict else "C")
-                alt = st.text_input("Alternate Allele", value=preset_dict['alt'] if preset_dict else "CC")
+                ref = st.text_input("Reference Allele", value=preset_dict['ref'] if preset_dict else "T")
+                alt = st.text_input("Alternate Allele", value=preset_dict['alt'] if preset_dict else "TG")
                 consequence_opts = [
                     'missense_variant', 'synonymous_variant', 'stop_gained',
                     'splice_donor_variant', 'frameshift_variant', 'inframe_deletion', 'intron_variant'
@@ -677,34 +677,37 @@ def render_public_research_page():
         eval_results = system['eval_results']
         y_test = system['y_test']
 
-        metrics_list = []
-        for model_name, res in eval_results.items():
-            row = {'Model': model_name}
-            row.update(res['metrics'])
-            metrics_list.append(row)
+        if eval_results:
+            metrics_list = []
+            for model_name, res in eval_results.items():
+                row = {'Model': model_name}
+                row.update(res['metrics'])
+                metrics_list.append(row)
 
-        metrics_df = pd.DataFrame(metrics_list).set_index('Model')
-        st.dataframe(
-            metrics_df.style.format({
-                'Accuracy': '{:.3f}',
-                'Precision': '{:.3f}',
-                'Recall (Sensitivity)': '{:.3f}',
-                'Specificity': '{:.3f}',
-                'F1-Score': '{:.3f}',
-                'ROC-AUC': '{:.3f}',
-                'Latency (ms/sample)': '{:.2f}'
-            }).highlight_max(subset=['Accuracy', 'Precision', 'Recall (Sensitivity)', 'Specificity', 'F1-Score', 'ROC-AUC'], color='#1e3a5f'),
-            use_container_width=True
-        )
+            metrics_df = pd.DataFrame(metrics_list).set_index('Model')
+            st.dataframe(
+                metrics_df.style.format({
+                    'Accuracy': '{:.3f}',
+                    'Precision': '{:.3f}',
+                    'Recall (Sensitivity)': '{:.3f}',
+                    'Specificity': '{:.3f}',
+                    'F1-Score': '{:.3f}',
+                    'ROC-AUC': '{:.3f}',
+                    'Latency (ms/sample)': '{:.2f}'
+                }).highlight_max(subset=['Accuracy', 'Precision', 'Recall (Sensitivity)', 'Specificity', 'F1-Score', 'ROC-AUC'], color='#1e3a5f'),
+                use_container_width=True
+            )
 
-        col_b1, col_b2 = st.columns(2)
-        with col_b1:
-            st.plotly_chart(plot_roc_comparison(eval_results, y_test), use_container_width=True)
-        with col_b2:
-            st.plotly_chart(plot_radar_metrics(metrics_df), use_container_width=True)
+            col_b1, col_b2 = st.columns(2)
+            with col_b1:
+                st.plotly_chart(plot_roc_comparison(eval_results, y_test), use_container_width=True)
+            with col_b2:
+                st.plotly_chart(plot_radar_metrics(metrics_df), use_container_width=True)
 
-        st.markdown("### 🔲 Confusion Matrices Grid")
-        st.plotly_chart(plot_confusion_matrix_grid(eval_results, y_test), use_container_width=True)
+            st.markdown("### 🔲 Confusion Matrices Grid")
+            st.plotly_chart(plot_confusion_matrix_grid(eval_results, y_test), use_container_width=True)
+        else:
+            st.info("Full precomputed simulator benchmark curves are available for the default 4-qubit configuration.")
 
     # ----------------- TAB 4: Quantum Circuit & Hilbert Space ----------------- #
     with tabs[2]:
@@ -850,27 +853,18 @@ def render_detector_application():
     # Load system data
     system = load_system(n_qubits=4)
     ncbi_df = load_ncbi_clinvar_sample(max_rows=10000)
-    results_meta = load_ncbi_results_metadata()
 
     # Sidebar
     with st.sidebar:
-        st.header("🧬 Dataset & Model Config")
-        data_source_mode = st.radio(
-            "Active Genomic Dataset:",
-            ["NCBI ClinVar (78,006 Preprocessed Variants)", "ACMG Curated Clinical Benchmarks"]
-        )
-
-        st.markdown("---")
-        st.header("⚙️ Quantum Architecture")
-        n_qubits = st.slider("Quantum Register Wires (Qubits)", min_value=2, max_value=6, value=4, step=1)
-        st.markdown("**Quantum Map:** Havlíček ZZ Entangling Map")
-        st.markdown("**Quantum Backend:** PennyLane default.qubit")
+        st.header("📄 Report Workspace")
+        st.markdown("**Quantum Backend:** PennyLane default.qubit (4 Qubits)")
+        st.markdown("**ClinVar Lookup:** NCBI E-utilities (VCV XML)")
 
         st.markdown("---")
         st.markdown("### 📊 Dataset Status")
         if ncbi_df is not None:
             st.success(f"NCBI ClinVar: {len(ncbi_df):,} variants loaded in memory.")
-            st.caption(f"Full Dataset: 78,006 Training / 13,038 Test variants (56 features)")
+            st.caption("Full Dataset: 78,006 Training / 13,038 Test variants (56 features)")
 
         st.markdown("---")
         st.markdown(f"**Current Session:** `{u_name}`")
@@ -882,12 +876,12 @@ def render_detector_application():
 
     tabs = st.tabs(["Upload Patient Report", "My Upload History"])
 
-    # ----------------- TAB 1: Patient Report Upload & Rx Advisor ----------------- #
+    # ----------------- TAB 1: Patient Report Research Workspace ----------------- #
     with tabs[0]:
-        st.subheader("📄 Clinical Genetic Report Analyzer, Disease Profiler & Rx Advisor")
+        st.subheader("📄 Genetic Variant Research Analyzer")
         st.write(
             "Upload patient molecular pathology reports (PDF, TXT, CSV, JSON) to analyze genetic variants with "
-            "hybrid Quantum-Classical ML, determine disease association & harmfulness percentage, and generate targeted precision medicine and clinical precautions."
+            "hybrid Quantum-Classical ML, extract patient and variant information and, only when required annotations are present, run an experimental research-model analysis."
         )
         
 
@@ -936,7 +930,17 @@ def render_detector_application():
         report_text = ""
         current_source_label = ""
         if uploaded_report_file is not None:
-            report_text = extract_text_from_upload(uploaded_report_file)
+            # Build a structured payload for CSVs directly in the UI layer.
+            # This avoids losing patient/variant columns through plain-text rendering.
+            if uploaded_report_file.name.lower().endswith(".csv"):
+                try:
+                    uploaded_df = pd.read_csv(io.BytesIO(uploaded_report_file.getvalue()))
+                    report_text = "CSV_TABLE_JSON:" + uploaded_df.to_json(orient="records")
+                except Exception as csv_error:
+                    report_text = ""
+                    st.error(f"Could not read uploaded CSV: {csv_error}")
+            else:
+                report_text = extract_text_from_upload(uploaded_report_file)
             current_source_label = f"Uploaded File: {uploaded_report_file.name}"
         elif preset_report_choice != "-- Choose Sample Patient Report --":
             sample_data = SAMPLE_CLINICAL_REPORTS[preset_report_choice]
@@ -951,180 +955,219 @@ def render_detector_application():
                 placeholder="Paste or review clinical genetics report text here..."
             )
 
+        st.markdown("#### NCBI ClinVar variant lookup")
+        st.caption(
+            "ClinVar matching requires the genome assembly used by the source report. "
+            "Choose it explicitly; the application will not guess."
+        )
+        clinvar_assembly = st.selectbox(
+            "Genome assembly for ClinVar lookup",
+            ["Not selected", "GRCh38", "GRCh37"],
+            index=0,
+            help="Use the assembly stated by the laboratory/report. A wrong assembly can return no match or a misleading coordinate candidate."
+        )
+        enable_clinvar_lookup = st.checkbox(
+            "Retrieve variant-level clinical assertions from NCBI ClinVar",
+            value=True
+        )
+
         col_action1, col_action2 = st.columns([3, 7])
         with col_action1:
-            analyze_report_btn = st.button("Analyze Report & Prescribe Therapies", type="primary", use_container_width=True)
+            analyze_report_btn = st.button("Analyze Report (Research Only)", type="primary", use_container_width=True)
 
-        if analyze_report_btn or report_text:
-            active_text = edited_report_text if edited_report_text else report_text
-            if not active_text.strip():
-                st.warning("Please upload a report file, choose a sample case, or paste report text to analyze.")
+        # Analyze only when the user explicitly clicks the button.
+        if analyze_report_btn:
+            active_text = edited_report_text.strip() if edited_report_text else report_text.strip()
+            if not active_text:
+                st.warning("Please upload a report file, choose a sample case, or paste report text.")
             else:
-                with st.spinner("Executing Hybrid Quantum-Classical Genomic Profiling & Clinical Evaluation..."):
+                try:
                     parsed_report = parse_clinical_report_text(active_text)
-                    eval_summary = evaluate_clinical_report(parsed_report, system)
+                    batch_result = evaluate_clinical_report_batch(parsed_report, system)
+                    rd = parsed_report
+                    summary = batch_result['patient_summary']
+                    variant_results = batch_result['variants']
 
-                rd = eval_summary['report_data']
-                kn = eval_summary['knowledge']
-                harm_pct = eval_summary['harmfulness_pct']
-                tier = eval_summary['severity_tier']
-                color = eval_summary['severity_color']
+                    # ClinVar is an independent evidence lookup; it does not alter model scores.
+                    for item in variant_results:
+                        variant_data = item.get("report_data", {})
+                        if enable_clinvar_lookup:
+                            item["clinvar_lookup"] = lookup_clinvar_variant(
+                                variant_data,
+                                clinvar_assembly if clinvar_assembly in ("GRCh37", "GRCh38") else "Not selected"
+                            )
+                        else:
+                            item["clinvar_lookup"] = {
+                                "found": False,
+                                "status": "Lookup disabled by user",
+                                "note": "No NCBI ClinVar request was made."
+                            }
 
-                st.markdown("<hr style='border-color:#334155;margin:25px 0 20px 0;'>", unsafe_allow_html=True)
-
-                # Patient & Variant Header Card
-                c_p1, c_p2, c_p3, c_p4 = st.columns(4)
-                with c_p1:
-                    st.markdown(f"""
-                    <div class="metric-card">
-                        <div style="font-size:0.8rem;color:var(--text-color, #64748b);font-weight:600;">PATIENT NAME</div>
-                        <div style="font-size:1.15rem;font-weight:700;color:var(--text-color, #1e293b);margin-top:4px;">👤 {rd['patient_name']}</div>
-                        <div style="font-size:0.8rem;color:#64748b;">Age: {rd['age'] or 'N/A'} | {rd['gender']}</div>
-                    </div>
-                    """, unsafe_allow_html=True)
-                with c_p2:
-                    st.markdown(f"""
-                    <div class="metric-card">
-                        <div style="font-size:0.8rem;color:var(--text-color, #64748b);font-weight:600;">SPECIMEN / CASE ID</div>
-                        <div style="font-size:1.15rem;font-weight:700;color:#38bdf8;margin-top:4px;">🆔 {rd['sample_id']}</div>
-                        <div style="font-size:0.8rem;color:#64748b;">Chr {rd['chrom'] or '17'}:{rd['pos'] or '43045712'}</div>
-                    </div>
-                    """, unsafe_allow_html=True)
-                with c_p3:
-                    st.markdown(f"""
-                    <div class="metric-card">
-                        <div style="font-size:0.8rem;color:var(--text-color, #64748b);font-weight:600;">DETECTED GENE</div>
-                        <div style="font-size:1.15rem;font-weight:700;color:#818cf8;margin-top:4px;"> {rd['detected_gene']}</div>
-                        <div style="font-size:0.8rem;color:#64748b;">{kn.get('inheritance', 'Autosomal')}</div>
-                    </div>
-                    """, unsafe_allow_html=True)
-                with c_p4:
-                    st.markdown(f"""
-                    <div class="metric-card">
-                        <div style="font-size:0.8rem;color:var(--text-color, #64748b);font-weight:600;">GENETIC VARIANT</div>
-                        <div style="font-size:1.15rem;font-weight:700;color:#c084fc;margin-top:4px;">{rd['variant_id'].split(':')[-1]}</div>
-                        <div style="font-size:0.8rem;color:#64748b;">CADD: {rd['cadd_phred']:.1f}</div>
-                    </div>
-                    """, unsafe_allow_html=True)
-
-                st.markdown("<div style='height:15px'></div>", unsafe_allow_html=True)
-
-                # Harmfulness & Verdict Banner
-                st.markdown(f"""
-                <div style="background: rgba({int(color[1:3],16)}, {int(color[3:5],16)}, {int(color[5:7],16)}, 0.12);
-                            border: 2px solid {color}; border-radius: 12px; padding: 20px 24px; margin-bottom: 25px;">
-                    <div style="display:flex; justify-content:space-between; align-items:center;">
-                        <div>
-                            <div style="font-size:0.85rem; letter-spacing:1px; text-transform:uppercase; font-weight:700; color:{color};">
-                                ⚛️ Quantum-Classical Consensus Pathogenicity Verdict
-                            </div>
-                            <div style="font-size:1.6rem; font-weight:800; color:{color}; margin-top:4px;">
-                                {tier}
-                            </div>
-                            <div style="font-size:1rem; color:var(--text-color, #1e293b); margin-top:4px;">
-                                {eval_summary['clinical_verdict']}
-                            </div>
-                        </div>
-                        <div style="text-align:right;">
-                            <div style="font-size:2.8rem; font-weight:900; color:{color}; line-height:1;">
-                                {harm_pct:.1f}%
-                            </div>
-                            <div style="font-size:0.85rem; font-weight:600; color:var(--text-color, #64748b); text-transform:uppercase;">
-                                Harmfulness Risk
-                            </div>
-                        </div>
-                    </div>
-                </div>
-                """, unsafe_allow_html=True)
-
-                # Model Score Breakdown
-                st.markdown("#### Hybrid Quantum & In-Silico Confidence Breakdown")
-                c_sc1, c_sc2, c_sc3, c_sc4 = st.columns(4)
-                with c_sc1:
-                    st.metric("Quantum QSVM Kernel", f"{eval_summary['qsvm_score']*100:.1f}%", help="Havlíček ZZ Feature Map Hilbert Space Kernel Fidelity")
-                with c_sc2:
-                    st.metric("Quantum VQC Ansatz", f"{eval_summary['vqc_score']*100:.1f}%", help="Variational Quantum Circuit Parameter-Shift Classifier")
-                with c_sc3:
-                    st.metric("Random Forest Ensemble", f"{eval_summary['rf_score']*100:.1f}%", help="Classical 100-Tree Genomic Baseline")
-                with c_sc4:
-                    st.metric("In-Silico CADD Phred", f"{rd['cadd_phred']:.1f}", help="Combined Annotation Dependent Depletion (>20 is top 1% deleterious)")
-
-                st.markdown("<hr style='border-color:#334155;margin:25px 0 20px 0;'>", unsafe_allow_html=True)
-
-                # Disease & Pharmacogenomics Columns
-                col_dis, col_rx = st.columns([1, 1])
-
-                with col_dis:
-                    st.markdown("### Associated Disease & Clinical Genetics")
-                    st.markdown(f"""
-                    <div style="background:var(--secondary-background-color, #f1f5f9); border:1px solid var(--app-border, rgba(128,128,128,.28)); border-radius:12px; padding:20px; height:100%;">
-                        <div style="font-size:1.3rem; font-weight:800; color:#38bdf8; margin-bottom:8px;">
-                            {kn['disease_name']}
-                        </div>
-                        <div style="font-size:0.92rem; color:var(--text-color, #64748b); margin-bottom:12px;">
-                            <b>Gene:</b> {kn['gene_full_name']}<br>
-                            <b>Inheritance:</b> <span style="color:var(--text-color, #1e293b);">{kn['inheritance']}</span><br>
-                            <b>Penetrance:</b> <span style="color:var(--text-color, #1e293b);">{kn['penetrance']}</span><br>
-                            <b>Target Organ Systems:</b> <span style="color:var(--text-color, #1e293b);">{', '.join(kn['organ_systems'])}</span>
-                        </div>
-                        <div style="font-size:0.9rem; line-height:1.6; color:var(--text-color, #1e293b); border-top:1px solid var(--app-border, rgba(128,128,128,.28)); padding-top:12px;">
-                            <b>Molecular Pathophysiology:</b><br>
-                            {kn['pathophysiology']}
-                        </div>
-                    </div>
-                    """, unsafe_allow_html=True)
-
-                with col_rx:
-                    st.markdown("### Example Targeted Therapy Information (Not a Prescription)")
-                    for med in kn.get('prescribed_medicines', []):
-                        st.markdown(f"""
-                        <div style="background:var(--secondary-background-color, #f1f5f9); border-radius:8px; padding:16px; margin-bottom:12px; border:1px solid var(--app-border, rgba(128,128,128,.28)); border-left:4px solid #38bdf8;">
-                            <div style="font-size:1.15rem; font-weight:700; color:#38bdf8;">
-                                {med['name']} <span style="font-size:0.8rem; color:var(--text-color, #64748b); font-weight:500;">({med['class']})</span>
-                            </div>
-                            <div style="font-size:0.92rem; color:var(--text-color, #1e293b); margin:6px 0;">
-                                <b>Prescription Regimen:</b> <span style="color:#34d399;">{med['dosage']}</span>
-                            </div>
-                            <div style="font-size:0.85rem; color:var(--text-color, #1e293b);">
-                                <b>Clinical Indication:</b> {med['indication']}
-                            </div>
-                            <div style="font-size:0.82rem; color:var(--text-color, #64748b); margin-top:4px;">
-                                <b>Mechanism of Action:</b> {med['mechanism']}
-                            </div>
-                        </div>
-                        """, unsafe_allow_html=True)
-
-                # Precautions & Clinical Action Plan
-                st.markdown("<div style='height:20px'></div>", unsafe_allow_html=True)
-                st.markdown("### Clinical Precautions, Diagnostic Surveillance & Lifestyle Protocol")
-                for p_idx, prec in enumerate(kn.get('precautions', []), 1):
-                    st.markdown(f"""
-                    <div style="background:var(--secondary-background-color, #f1f5f9); border-radius:8px; padding:12px 18px; margin-bottom:10px; border:1px solid var(--app-border, rgba(128,128,128,.28)); display:flex; gap:12px; align-items:flex-start;">
-                        <div style="font-size:1.1rem; color:#f59e0b; font-weight:800;">#{p_idx}</div>
-                        <div style="color:var(--text-color, #1e293b); font-size:0.93rem; line-height:1.5;">{prec}</div>
-                    </div>
-                    """, unsafe_allow_html=True)
-
-                # Printable Report Download
-                st.markdown("<hr style='border-color:#334155;margin:30px 0 20px 0;'>", unsafe_allow_html=True)
-                st.markdown("### Official Clinical Genetic Pathology Report")
-                report_html = generate_printable_html_report(eval_summary)
-
-                col_down1, col_down2 = st.columns([4, 6])
-                with col_down1:
-                    st.download_button(
-                        label="Download Official Pathology Report (HTML / Printable)",
-                        data=report_html,
-                        file_name=f"Clinical_Genomics_Report_{rd['sample_id']}_{rd['patient_name'].replace(' ', '_')}.html",
-                        mime="text/html",
-                        type="primary",
-                        use_container_width=True
+                    st.markdown("---")
+                    st.subheader("Extracted Patient & Variant Information")
+                    is_csv_upload = (
+                        uploaded_report_file is not None
+                        and uploaded_report_file.name.lower().endswith(".csv")
                     )
-                with col_down2:
-                    st.caption("The downloaded HTML report can be opened in any browser and saved as PDF via browser print (Ctrl+P / Command+P).")
+                    csv_df = None
+                    if is_csv_upload:
+                        try:
+                            csv_df = pd.read_csv(io.BytesIO(uploaded_report_file.getvalue()))
+                        except Exception as csv_exc:
+                            st.warning(f"Could not display the CSV rows: {csv_exc}")
 
-                with st.expander("Preview Official Printable Report", expanded=False):
-                    st.components.v1.html(report_html, height=650, scrolling=True)
+                    patient_col1, patient_col2, patient_col3 = st.columns(3)
+                    patient_col1.metric("Patient Name", rd.get("patient_name") or "Not Available")
+                    patient_col2.metric("Specimen / Case ID", rd.get("sample_id") or "Not Available")
+                    patient_col3.metric("Variant Records", summary['total_variants'])
+                    genes = summary['genes']
+                    st.markdown("**Detected genes**")
+                    st.write(", ".join(genes) if genes else "Not Available")
+
+                    if csv_df is not None and not csv_df.empty:
+                        st.markdown("#### All variants in uploaded report")
+                        st.dataframe(csv_df, use_container_width=True, hide_index=True)
+
+                    st.markdown("---")
+                    st.subheader("Patient-level Summary")
+                    sum1, sum2, sum3 = st.columns(3)
+                    sum1.metric("Total variants", summary['total_variants'])
+                    sum2.metric("Individually evaluated", summary['evaluated_variants'])
+                    sum3.metric("Not evaluated", summary['not_evaluated_variants'])
+                    if summary['mean_experimental_score'] is not None:
+                        st.metric(
+                            "Mean experimental score across evaluated variants",
+                            f"{summary['mean_experimental_score']:.1f}%",
+                            help=summary['score_note']
+                        )
+                    st.caption(summary['score_note'])
+                    st.info(
+                        "Research / educational output only. Experimental model scores are not clinical diagnoses, "
+                        "ACMG classifications, treatment recommendations, or calibrated disease-risk probabilities."
+                    )
+
+                    st.markdown("---")
+                    st.subheader("Individual Variant Analysis")
+                    for item in variant_results:
+                        variant_data = item.get('report_data', {})
+                        label = f"Variant {item['variant_number']} — {item.get('gene', 'Not available')} — {item.get('variant_id', 'Details unavailable')}"
+                        with st.expander(label, expanded=True):
+                            v1, v2, v3 = st.columns(3)
+                            v1.write(f"**Variant type:** {describe_variant_type(variant_data)}")
+                            v2.write(f"**REF / ALT:** {variant_data.get('ref') or 'N/A'} / {variant_data.get('alt') or 'N/A'}")
+                            v3.write(f"**Source clinical significance:** {item.get('extracted_significance') or 'Not provided'}")
+
+                            clinvar = item.get("clinvar_lookup") or {}
+                            st.markdown("**ClinVar variant classification and evidence**")
+                            st.caption(
+                                "ClinVar classifications describe a variant-condition assertion; they are not a personal disease-risk estimate. "
+                                "Review the condition, review status, and individual submitter assertions."
+                            )
+                            if clinvar.get("found") and clinvar.get("records"):
+                                for record_index, record in enumerate(clinvar["records"], start=1):
+                                    st.write(f"**ClinVar record {record_index}:** {record.get('clinical_significance', 'Not stated')}")
+                                    st.write(f"**Review status:** {record.get('review_status', 'Not stated')}")
+                                    conditions = record.get("conditions") or []
+                                    st.write("**Condition(s):** " + (", ".join(conditions) if conditions else "Not stated"))
+                                    assertions = record.get("assertions") or []
+                                    if assertions:
+                                        assertion_summary = summarize_clinvar_assertions(assertions)
+                                        count_text = "; ".join(
+                                            f"{name}: {count}"
+                                            for name, count in sorted(assertion_summary["classification_counts"].items())
+                                        )
+                                        st.caption(
+                                            f"{assertion_summary['total']} submitted assertions ({count_text}). "
+                                            "Conditions and submitter evidence can differ; open ClinVar for the complete record."
+                                        )
+                                        with st.expander("Selected submitted assertions"):
+                                            for assertion in assertion_summary["highlights"]:
+                                                assertion_conditions = assertion.get("conditions") or []
+                                                st.write(
+                                                    f"{assertion.get('clinical_significance', 'Not stated')} "
+                                                    f"({assertion.get('review_status', 'review status not stated')}); "
+                                                    f"condition(s): {', '.join(assertion_conditions) if assertion_conditions else 'Not stated'}"
+                                                )
+                                    st.write(f"**VCV:** {record.get('vcv_accession', 'Not provided')}  |  **Variation ID:** {record.get('variation_id', 'Not provided')}")
+                                    if record.get("source_url"):
+                                        st.markdown(f"[Open NCBI ClinVar record]({record['source_url']})")
+                            elif clinvar.get("found"):
+                                st.write(f"**Clinical significance:** {clinvar.get('clinical_significance', 'Not stated')}")
+                                st.write(f"**Review status:** {clinvar.get('review_status', 'Not stated')}")
+                                conditions = clinvar.get("conditions") or []
+                                st.write("**Condition(s):** " + (", ".join(conditions) if conditions else "Not stated"))
+                                st.write(f"**VCV:** {clinvar.get('vcv_accession', 'Not provided')}  |  **Variation ID:** {clinvar.get('variation_id', 'Not provided')}")
+                                if clinvar.get("source_url"):
+                                    st.markdown(f"[Open NCBI ClinVar record]({clinvar['source_url']})")
+                            else:
+                                st.info(clinvar.get("status", "ClinVar lookup not performed."))
+                            if clinvar.get("note"):
+                                st.caption(clinvar["note"])
+
+                            if item['evaluation_status'] == 'Evaluated':
+                                st.success("Individual experimental evaluation completed.")
+                                st.markdown(
+                                    f"**Experimental model result:** {item['severity_tier']}  \n"
+                                    f"**Experimental model score:** {item['harmfulness_pct']:.1f}% — not a clinical risk probability."
+                                )
+                                q1, q2, q3, q4 = st.columns(4)
+                                q1.metric("Quantum QSVM", f"{item['qsvm_score']*100:.1f}%")
+                                q2.metric("Quantum VQC", f"{item['vqc_score']*100:.1f}%")
+                                q3.metric("Random Forest", f"{item['rf_score']*100:.1f}%")
+                                q4.metric("CADD Phred", f"{variant_data.get('cadd_phred'):.1f}" if variant_data.get('cadd_phred') is not None else "Not available")
+                            else:
+                                st.warning("This variant was not evaluated by the model.")
+                                st.write(item.get('evaluation_message', 'Required model annotations are missing.'))
+                                missing_fields = [
+                                    key for key in ('cadd_phred', 'sift_score', 'polyphen_score',
+                                                    'phylop_score', 'gnomad_af', 'consequence', 'ref', 'alt')
+                                    if variant_data.get(key) in (None, '')
+                                ]
+                                if missing_fields:
+                                    st.caption("Missing required annotations: " + ", ".join(missing_fields))
+
+                            knowledge = item.get('knowledge')
+                            st.markdown("**Gene / disease information**")
+                            if knowledge:
+                                st.write(knowledge.get('disease_name', 'Gene-level association available; variant-level association not established.'))
+                                st.caption("This is gene-level informational context, not proof that this specific variant causes the condition.")
+                            else:
+                                st.write("No curated gene-level disease association is available in the application's knowledge base for this gene.")
+                            guidance = get_clinical_followup_guidance(item.get('gene'), clinvar)
+                            if guidance:
+                                st.markdown("**BRCA1 guideline topics to discuss with the care team**")
+                                st.warning(guidance['scope'])
+                                for guidance_item in guidance['items']:
+                                    st.markdown(f"- {guidance_item}")
+                                st.markdown(
+                                    "Sources: " + " · ".join(
+                                        f"[{title}]({url})" for title, url in guidance['sources']
+                                    )
+                                )
+                            st.markdown("**Risk interpretation and general precautions**")
+                            st.write(
+                                "This app does not calculate an individual probability of developing disease. "
+                                "The displayed model score is experimental; ClinVar classifications are variant-level evidence."
+                            )
+                            st.markdown(
+                                "- Confirm the variant notation and genome assembly with the testing laboratory.\n"
+                                "- Review the finding with a qualified genetics professional in the context of the person's history and the specific condition.\n"
+                                "- Do not start, stop, or change treatment or screening based only on this app.\n"
+                                "- Condition-specific precautions should come from current clinical guidance and the treating care team."
+                            )
+                            if item.get('extracted_significance'):
+                                st.caption("Clinical significance above was extracted from the source report; it has not been independently verified by this application.")
+
+                    report_html = generate_printable_html_batch_report(batch_result)
+                    st.download_button(
+                        "Download Complete Patient Research Report (HTML)",
+                        data=report_html,
+                        file_name="patient_multi_variant_research_report.html",
+                        mime="text/html"
+                    )
+                except Exception as exc:
+                    st.error(f"Could not parse the uploaded report: {exc}")
+                    st.caption("Check that the CSV has a header row and valid patient/variant columns.")
 
     # ----------------- TAB 7: MY UPLOAD HISTORY ----------------- #
     with tabs[1]:
